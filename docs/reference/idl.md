@@ -6,7 +6,7 @@ hide_table_of_contents: true
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 351 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
+本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 353 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
 
 <details className="idl-package-index">
 <summary>展开 ROS package 索引</summary>
@@ -5378,6 +5378,20 @@ uint8[] data
 
 ## speech
 
+### CancelSpeak `srv` {/* #speech-srv-cancelspeak-srv */}
+
+`speech/srv/CancelSpeak.srv`
+
+```rosidl
+# robonix/service/speech/speak/cancel — request cancellation of a speech run
+# (RPC). Empty `run_id` cancels everything currently playing and discards
+# everything queued.
+string run_id
+---
+bool accepted
+string detail
+```
+
 ### DetectWakeWord `srv` {/* #speech-srv-detectwakeword-srv */}
 
 `speech/srv/DetectWakeWord.srv`
@@ -5478,6 +5492,20 @@ speech/msg/DialogState state
 string error
 ```
 
+### GetSpeakStatus `srv` {/* #speech-srv-getspeakstatus-srv */}
+
+`speech/srv/GetSpeakStatus.srv`
+
+```rosidl
+# robonix/service/speech/speak/status — query status of a speech run (RPC).
+# Empty run_id targets the most recent run.
+string run_id
+---
+bool known
+string state
+string detail
+```
+
 ### ListSpeakers `srv` {/* #speech-srv-listspeakers-srv */}
 
 `speech/srv/ListSpeakers.srv`
@@ -5539,15 +5567,22 @@ string error
 `speech/srv/Speak.srv`
 
 ```rosidl
-# robonix/service/speech/speak — synthesize `text` to speech and play it
-# out loud on the audio/speaker primitive identified by `target`
-# (its provider_id, from list_speakers). Empty target = first available
-# speaker. Lets an agent make the robot announce things aloud.
+# robonix/service/speech/speak — synthesize `text` and play it aloud on the
+# audio/speaker primitive identified by `target` (its provider_id, from
+# list_speakers). Empty target = the configured default_speaker_provider_id,
+# else the first available one (RPC).
+# Returns a provider-allocated `run_id` so callers can address the run in the
+# async sub-contracts `speak/status` and `speak/cancel`.
+# `ok` is a deprecated alias of `accepted`, kept for callers written against
+# the earlier synchronous contract. It reports the request as accepted for
+# playback; the spoken outcome is in `speak/status`.
 string target
 string text
 ---
-bool ok
+bool accepted
+string run_id
 string detail
+bool ok                # DEPRECATED: alias of `accepted`; the request was accepted for playback, not the utterance spoken.
 ```
 
 ### StartDialog `srv` {/* #speech-srv-startdialog-srv */}

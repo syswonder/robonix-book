@@ -2,7 +2,7 @@
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页罗列 `capabilities/` 下的所有标准能力约定（共 139 条）。
+本页罗列 `capabilities/` 下的所有标准能力约定（共 141 条）。
 载荷列链到对应的 [ROS IDL](idl.md)。概念与字段含义见 [接口目录](../interface-catalog/index.md)。
 
 :::warning[后向兼容：已有命名空间 Driver]
@@ -111,6 +111,8 @@
 | `robonix/service/speech/dialog` | Run a voice dialog session that coordinates speech input and output. | 是 | service | `rpc_server_stream` | [`speech/srv/StartDialog.srv`](idl.md#speech-srv-startdialog-srv) | `service/speech/dialog.v1.toml` |
 | `robonix/service/speech/list_speakers` | List speaker playback targets available for speech output. | 是 | service | `rpc` | [`speech/srv/ListSpeakers.srv`](idl.md#speech-srv-listspeakers-srv) | `service/speech/list_speakers.v1.toml` |
 | `robonix/service/speech/speak` | Speak text aloud through a selected audio output target. | 是 | service | `rpc` | [`speech/srv/Speak.srv`](idl.md#speech-srv-speak-srv) | `service/speech/speak.v1.toml` |
+| `robonix/service/speech/speak/cancel` | Cancel a previously accepted speech run. | 是 | service | `rpc` | [`speech/srv/CancelSpeak.srv`](idl.md#speech-srv-cancelspeak-srv) | `service/speech/speak/cancel.v1.toml` |
+| `robonix/service/speech/speak/status` | Read status for a previously accepted speech run. | 是 | service | `rpc` | [`speech/srv/GetSpeakStatus.srv`](idl.md#speech-srv-getspeakstatus-srv) | `service/speech/speak/status.v1.toml` |
 | `robonix/service/speech/tts` | Synthesize one text input into audio. | 是 | service | `rpc` | [`tts/srv/Synthesize.srv`](idl.md#tts-srv-synthesize-srv) | `service/speech/tts.v1.toml` |
 | `robonix/service/speech/tts_stream` | Streaming text-to-speech synthesis that returns audio chunks. | 是 | service | `rpc_server_stream` | [`tts/srv/SynthesizeStream.srv`](idl.md#tts-srv-synthesizestream-srv) | `service/speech/tts_stream.v1.toml` |
 | `robonix/service/speech/wake_word` | Detect a configured wake phrase from a client-streamed PCM audio source. | 是 | service | `rpc_client_stream` | [`speech/srv/DetectWakeWord.srv`](idl.md#speech-srv-detectwakeword-srv) | `service/speech/wake_word.v1.toml` |

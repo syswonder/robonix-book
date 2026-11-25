@@ -1180,6 +1180,14 @@ def run_cancel(req: CancelRun_Request) -> CancelRun_Response:
 
 三条能力分别需要与自身请求和响应匹配的 `.srv` 和能力约定 TOML。它们都使用 `mode = "rpc"` 和 MCP 传输；`/status`、`/cancel` 不是新的模式，也不是 Executor 的通用控制面接口。完整的导航实现可参考本指南第 8 节。
 
+#### 语音播报的运行与取消
+
+语音服务的 `speak` 是按上述约定实现的一个长时间任务：调用立即返回 `accepted` 和一个 `run_id`，实际播报在后台进行；同属一个提供方的 `robonix/service/speech/speak/status` 查询该次播报的状态，`robonix/service/speech/speak/cancel` 停止它。
+
+`speak/status` 返回 `known`、`state` 和 `detail`：`state` 使用上一小节状态表中的值；`run_id` 不对应任何运行时返回 `known=false` 并报告终态 `FAILED`；`run_id` 留空时表示最近一次运行。`speak/cancel` 返回 `accepted` 和 `detail`，取消范围由 `run_id` 决定：填写某个 `run_id` 时只停止该次运行，排队中的播报不受影响；`run_id` 留空时停止当前正在播放的所有播报，并丢弃全部排队播报。
+
+语音服务是系统唯一的播放出口：所有播报都经它排队，因此一次取消对全局生效。
+
 #### gRPC 生成代码
 
 `rbnx codegen` 根据能力约定 TOML 中的 `mode` 和 `idl` 生成：

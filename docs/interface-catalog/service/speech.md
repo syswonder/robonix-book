@@ -24,10 +24,12 @@ title: 语音
 | `robonix/service/speech/tts_stream` | `rpc_server_stream` | gRPC | [`tts/SynthesizeStream`](../../reference/idl.md#tts-srv-synthesizestream-srv) | `service/speech/tts_stream.v1.toml` |
 | `robonix/service/speech/dialog` | `rpc_server_stream` | gRPC（已注册，实现不可用） | [`speech/StartDialog`](../../reference/idl.md#speech-srv-startdialog-srv) | `service/speech/dialog.v1.toml` |
 | `robonix/service/speech/speak` | `rpc` | MCP | [`speech/Speak`](../../reference/idl.md#speech-srv-speak-srv) | `service/speech/speak.v1.toml` |
+| `robonix/service/speech/speak/status` | `rpc` | MCP | [`speech/GetSpeakStatus`](../../reference/idl.md#speech-srv-getspeakstatus-srv) | `service/speech/speak/status.v1.toml` |
+| `robonix/service/speech/speak/cancel` | `rpc` | MCP | [`speech/CancelSpeak`](../../reference/idl.md#speech-srv-cancelspeak-srv) | `service/speech/speak/cancel.v1.toml` |
 | `robonix/service/speech/list_speakers` | `rpc` | MCP | [`speech/ListSpeakers`](../../reference/idl.md#speech-srv-listspeakers-srv) | `service/speech/list_speakers.v1.toml` |
 | `robonix/service/speech/wake_word` | `rpc_client_stream` | gRPC | [`speech/DetectWakeWord`](../../reference/idl.md#speech-srv-detectwakeword-srv) | `service/speech/wake_word.v1.toml` |
 
-`speak` 是“合成并直接播放”的 MCP 入口；其 `target` 填 `list_speakers` 返回的扬声器 `provider_id`，留空时使用部署配置的默认扬声器，否则取第一个可用实例。`list_speakers` 只返回通过 gRPC 暴露扬声器能力的运行实例，因此返回的 ID 可以直接用于 `speak.target`；仅通过 ROS 2 暴露的扬声器不会出现在该列表中。`tts` 返回完整音频缓冲区，`tts_stream` 返回音频分块，两者都由调用方播放。`list_speakers` 列出的是播放目标，不是 TTS 音色。流式能力约定只能走 gRPC（ROS 2 不原生支持流式 RPC）。
+`speak` 是“合成并直接播放”的 MCP 入口；其 `target` 填 `list_speakers` 返回的扬声器 `provider_id`，留空时使用部署配置的默认扬声器，否则取第一个可用实例。`speak` 是异步的：调用立即返回 `accepted` 和一个 `run_id`，实际播报在后台进行。`speak/status` 查询该次播报的状态，`speak/cancel` 停止它：填写 `run_id` 时只停止该次运行，`run_id` 留空时停止当前所有播报并丢弃排队中的播报。语音服务是系统唯一的播放出口，所有播报都经它排队，因此打断对全局生效。`list_speakers` 只返回通过 gRPC 暴露扬声器能力的运行实例，因此返回的 ID 可以直接用于 `speak.target`；仅通过 ROS 2 暴露的扬声器不会出现在该列表中。`tts` 返回完整音频缓冲区，`tts_stream` 返回音频分块，两者都由调用方播放。`list_speakers` 列出的是播放目标，不是 TTS 音色。流式能力约定只能走 gRPC（ROS 2 不原生支持流式 RPC）。
 
 参考实现：Robonix 源码中的 [`services/speech`](https://github.com/syswonder/robonix/tree/223675d9a5000e70debae4f2512404cec5c9c442/services/speech)。`local` 后端使用 FunASR 完成客户端连续语音交互所需的流式识别，使用 Edge TTS 完成合成；Edge TTS 仍需要访问 Microsoft 服务。Whisper 只服务于单次识别接口，当前支持不完善且默认权重超过 20 GB，不建议用于快速上手。部署也可选择腾讯云或自定义后端；腾讯云账号、密钥、引擎和清单字段见[语音后端配置](../../appendix/speech-backends.md)。某个后端初始化失败时，对应的 ASR、TTS 或唤醒词调用会返回 `UNAVAILABLE`。
 
