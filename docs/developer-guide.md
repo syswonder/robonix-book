@@ -1182,7 +1182,7 @@ def run_cancel(req: CancelRun_Request) -> CancelRun_Response:
 
 #### 语音播报的运行与取消
 
-语音服务的 `speak` 是按上述约定实现的一个长时间任务：调用立即返回 `accepted` 和一个 `run_id`，实际播报在后台进行；同属一个提供方的 `robonix/service/speech/speak/status` 查询该次播报的状态，`robonix/service/speech/speak/cancel` 停止它。
+语音服务的 `speak` 是按上述约定实现的一个长时间任务：调用立即返回 `accepted` 和一个 `run_id`，实际播报在后台进行；同属一个提供方的 `robonix/service/speech/speak/status` 查询该次播报的状态，`robonix/service/speech/speak/cancel` 停止它。响应里的 `ok` 是 `accepted` 的已废弃别名，为兼容按更早的同步契约编写的调用方而保留；它表示请求已被接受播放，播报是否真正播出要看 `speak/status`。
 
 `speak/status` 返回 `known`、`state` 和 `detail`：`state` 使用上一小节状态表中的值；`run_id` 不对应任何运行时返回 `known=false` 并报告终态 `FAILED`；`run_id` 留空时表示最近一次运行。`speak/cancel` 返回 `accepted` 和 `detail`，取消范围由 `run_id` 决定：填写某个 `run_id` 时只停止该次运行，排队中的播报不受影响；`run_id` 留空时停止当前正在播放的所有播报，并丢弃全部排队播报。
 
