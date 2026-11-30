@@ -181,32 +181,20 @@ robot: acme_rover_01
 
 | 字段 | 类型与是否必填 | 如何填写 | 当前运行时行为 |
 |---|---|---|---|
-| `components[].id` | 字符串，作者应填写 | 在这台机器的逻辑树中取稳定、可读的名称 | 通用部件不会因缺失或重复而加载失败；被识别为夹爪但未写 `id` 时，内部状态 ID 默认为 `gripper` |
-| `components[].type` | 字符串，作者应填写 | 填部件类别，例如 `mobile_base`、`rgbd_camera`、`manipulator` 或 `parallel_jaw_gripper` | 通常原样保留；只有 `parallel_jaw_gripper` 和 `end_effector` 会进入夹爪状态聚合 |
+| `components[].id` | 字符串，必填 | 在这台机器的逻辑树中取稳定、可读的名称 | 必填非空；按 `body/<parent>/<id>` 展开为稳定组件路径 |
+| `components[].type` | 字符串，必填 | 填部件类别，例如 `mobile_base`、`rgbd_camera`、`manipulator` 或 `parallel_jaw_gripper` | 必填非空；接入设备健康原语时映射为标准组件类别 |
 | `components[].urdf_link` | 字符串，可选 | 填该部件在完整 URDF 中对应的真实 link | 原样保留，不检查 link 是否存在 |
 | `components[].urdf_joint` | 字符串，可选 | 填该部件或安装点对应的真实 joint | 原样保留，不检查 joint 是否存在 |
 | `components[].components` | 列表，可选 | 递归填写直接安装或逻辑从属的子部件 | 用于构成逻辑树 |
-| `exports[]` | 列表，可选 | 放在真正提供或汇总该能力的机器人/部件节点上；需要夹爪聚合时，夹爪自身或祖先必须提供关节状态 | 当前不检查提供方或能力是否存在；结构不完整时可能只被保留而不参与状态聚合 |
-| `exports[].provider_id` | 字符串，每条有效导出必填 | 必须逐字等于 `robonix_manifest.yaml` 中对应实例的 `name` | 夹爪状态聚合会用它查找关节状态；缺失时该导出不能建立夹爪数据来源 |
-| `exports[].capabilities` | 列表，每条有效导出必填 | 列出该提供方属于此部件的能力 | 当前不与 Atlas 自动交叉校验；缺失时不会从这条导出发现关节状态能力 |
+| `exports[]` | 列表，可选 | 放在真正提供或汇总该能力的机器人/部件节点上 | 供规划器理解各身体部件提供的能力；运行状态发现以 Atlas 实际注册结果为准 |
+| `exports[].provider_id` | 字符串，每条有效导出必填 | 必须逐字等于 `robonix_manifest.yaml` 中对应实例的 `name` | 原样保留，不与 Atlas 自动交叉校验 |
+| `exports[].capabilities` | 列表，每条有效导出必填 | 列出该提供方属于此部件的能力 | 原样保留，不与 Atlas 自动交叉校验 |
 | `capabilities[].path` | 字符串，每条能力必填 | 从接口目录和软件包清单复制完整能力约定 ID，例如 `robonix/primitive/chassis/odom` | 不要写 ROS 2 话题名或 SDK 函数名；缺失或不匹配不会触发通用加载错误 |
 | `capabilities[].description` | 字符串，可选 | 描述这个实例的实际用途、安装位置或限制 | 原样保留 |
 
 从物理设备树到 YAML 的对应关系是：URDF 决定几何和 TF；`components` 决定逻辑层级；部署实例 `name` 决定 `provider_id`；标准接口和软件包清单决定 `capabilities[].path`。这四类值不能互相替代。
 
-#### 夹爪运行状态字段
-
-只有需要 Soma 从关节状态推断夹爪开合时，才在夹爪部件添加 `state`：
-
-| 字段 | 类型与默认值 | 如何填写 | 当前运行时行为 |
-|---|---|---|---|
-| `state.joint_name` | 字符串，默认 `gripper` | 填关节状态消息 `name[]` 中的精确名称；当前只读取这一条标量关节位置 | 找不到同名关节时状态为未知 |
-| `state.open_position_m` | 数值，无默认值 | 空夹爪完全张开时，记录该提供方 `position[]` 对应元素的实测值；必须与提供方使用同一单位 | 缺失或类型错误不会使 YAML 启动失败，但该部件不会被识别为可聚合的夹爪；Soma 不做单位转换或有限性校验 |
-| `state.open_tolerance_m` | 数值，默认 `0.002` | 使用与 `open_position_m` 相同的单位，填写能覆盖静态噪声但不会吞掉实际闭合量的非负有限容差 | 新鲜样本位于容差内时状态为 `open`；当前不会拒绝负数或非有限值，错误标定会使分类失真 |
-
-夹爪部件自身或任一祖先节点还必须有一条 `exports`，把 `robonix/primitive/arm/joint_states` 绑定到正确的 `provider_id`。否则 Soma 无法知道应读取哪个机械臂实例。
-
-以下是一份用于教学的完整移动操作机器人示例。它覆盖底盘、二维雷达、IMU、前置 RGB-D 相机、机械臂、夹爪和腕部相机；link、joint、尺寸、质量和标定值必须换成目标机器人的真实数据。
+以下是一份用于教学的完整移动操作机器人示例。它覆盖底盘、二维雷达、IMU、前置 RGB-D 相机、机械臂、夹爪和腕部相机；link、joint、尺寸和质量必须换成目标机器人的真实数据。
 
 ```yaml
 urdf:
@@ -271,7 +259,7 @@ robot:
       exports:
         - provider_id: arm_controller
           capabilities:
-            - { path: robonix/primitive/arm/joint_states, description: "Read arm and gripper joints." }
+            - { path: robonix/primitive/arm/joint_states, description: "Read arm joints." }
             - { path: robonix/primitive/arm/joint_command, description: "Command arm joints." }
             - { path: robonix/primitive/arm/pos_command, description: "Command a Cartesian end-effector target; the provider performs IK." }
             - { path: robonix/primitive/arm/end_pose, description: "Read the end-effector pose." }
@@ -280,11 +268,15 @@ robot:
           type: parallel_jaw_gripper
           urdf_link: gripper_link
           urdf_joint: gripper_joint
-          state:
-            joint_name: gripper
-            open_position_m: 0.080
-            open_tolerance_m: 0.003
-          exports: []
+          exports:
+            - provider_id: arm_gripper
+              capabilities:
+                - { path: robonix/primitive/gripper/info, description: "Read gripper width and force bounds." }
+                - { path: robonix/primitive/gripper/move, description: "Move jaws to an opening width." }
+                - { path: robonix/primitive/gripper/grip, description: "Close adaptively to establish a grip." }
+                - { path: robonix/primitive/gripper/open, description: "Open jaws to the configured endpoint." }
+                - { path: robonix/primitive/gripper/stop, description: "Stop ongoing jaw motion." }
+                - { path: robonix/primitive/gripper/state, description: "Stream opening width, contact, and motion state." }
         - id: wrist_camera
           type: rgbd_camera
           urdf_link: wrist_camera_link
@@ -301,7 +293,7 @@ description:
   cannot_do: ["climb stairs", "operate outdoors in rain"]
 ```
 
-示例中的夹爪在新鲜关节样本落入开启容差时报告 `open`，否则报告 `holding_or_partially_closed`；样本超过 2 秒或缺少对应 joint 时报告未知。若配置的提供方从未发出关节样本，快照中不会凭空创建该机械臂或夹爪状态。`likely_holding` 只是“没有处于标定开启位置”的启发式结果，不能证明夹爪内确实有物体。对于角度制、联动或多关节夹爪，应先由原语提供方选定并稳定输出一个可标定的代表关节；不能满足这一条件时，不要声明上述 `state` 推断。
+Soma 在运行时自动发现并订阅 ROS 2 `chassis/odom`、`arm/joint_states` 和 `gripper/state`：样本年龄不超过 2 秒视为新鲜；夹爪的 `opening_width_m`、`grasp_state` 与 `motion_state` 直接来自设备上报（无有效读数或取值为 `UNKNOWN` 时标为 `UNAVAILABLE`），不需要在 `soma.yaml` 中配置开启位置标定值。若某个提供方尚未发出样本，快照中不会凭空生成对应运行态条目。
 
 在部署清单中绑定这份文件：
 
@@ -345,9 +337,9 @@ rbnx logs -t soma -f
 验收结果至少应满足：
 
 1. `rbnx caps -v` 中的 `soma` 提供方为 `ACTIVE`，并声明 `get_yaml`、`get_urdf`、`footprint`、`get_health` 和 `health` 5 条本体接口。
-2. `base_chassis`、`front_lidar`、`base_imu`、`front_camera`、`arm_controller` 和 `wrist_camera` 等实例 ID 与 `soma.yaml` 完全一致；只核对无运动清单中实际保留的实例。
-3. 每个实例的能力路径和传输与其软件包清单一致，ROS 2 `arm/joint_states` 与 `chassis/odom` 提供方可被 Soma 发现。
-4. `soma` 日志没有 YAML/URDF 读取错误、运行状态 reader 启动错误或意外的 stale/missing-joint 警告。
+2. `base_chassis`、`front_lidar`、`base_imu`、`front_camera`、`arm_controller`、`arm_gripper` 和 `wrist_camera` 等实例 ID 与 `soma.yaml` 完全一致；只核对无运动清单中实际保留的实例。
+3. 每个实例的能力路径和传输与其软件包清单一致，ROS 2 `arm/joint_states`、`gripper/state` 与 `chassis/odom` 提供方可被 Soma 发现。
+4. `soma` 日志没有 YAML/URDF 读取错误、运行状态 reader 启动错误或意外的过期警告。
 
 从其他工作目录检查已写入的故障现场时使用：
 
@@ -363,10 +355,10 @@ rbnx logs -d /path/to/deploy/rbnx-boot/logs -t soma --json
 | `read URDF ...` | `urdf.path` 相对的是 `soma.yaml` 目录，不是 shell 当前目录；修正路径并重新运行 `test -f` / `check_urdf` |
 | footprint 解析失败 | 检查 `base_frame`、至少 3 个有限二元顶点和非退化边；另用几何工具或 RViz2 检查顶点顺序、自交和原点包含关系 |
 | footprint RPC 返回 `FAILED_PRECONDITION` | `robot.footprint` 是可选启动字段，但调用该 RPC 前必须声明有效轮廓 |
-| 夹爪为 `unknown_missing_joint` 或 `unknown_stale` | 核对 ancestor/self 的 joint-state `provider_id`、精确能力路径、`joint_name` 和 2 秒新鲜度 |
+| 夹爪状态缺失或标为过期 | 核对提供方是否以 ROS 2 传输注册 `robonix/primitive/gripper/state`、是否已构建 `gripper` 的 `ros2_idl` 叠加层，以及 2 秒新鲜度 |
 | YAML 中有部件但 Atlas 中没有提供方 | Soma 不做 `exports` 与部署清单的引用完整性检查；修正实例 `name`、包清单或启动失败 |
 
-最后要明确当前边界。Soma 不验证部件 ID 唯一性，不交叉检查 URDF 的 link、joint、root、提供方或能力路径，也不验证通用尺寸、质量和标定数值。它没有传感器外参接口，源码中的 description 约定也尚未由 Soma 注册或实现；相机外参应走相机能力或完整 URDF/TF。当前本体健康聚合也不会填充电源、安全和故障事实，一个 Soma 进程只服务一台机器人。接口和聚合细节见[本体服务](../interface-catalog/system/soma.md)。
+最后要明确当前边界。Soma 不验证部件 ID 唯一性，不交叉检查 URDF 的 link、joint、root、提供方或能力路径，也不验证通用尺寸和质量。它没有传感器外参接口，源码中的 description 约定也尚未由 Soma 注册或实现；相机外参应走相机能力或完整 URDF/TF。仅使用 ROS 2 运行状态回退时不会填充电源、安全和故障事实（这些字段需要 `robonix/primitive/health/stream` 提供方），且一个 Soma 进程只服务一台机器人。接口和聚合细节见[本体服务](../interface-catalog/system/soma.md)。
 
 ## 4. 为硬件实现标准原语
 
@@ -380,7 +372,8 @@ rbnx logs -d /path/to/deploy/rbnx-boot/logs -t soma --json
 | RGB/RGB-D 相机 | [相机](../interface-catalog/primitive/camera.md) | 彩色图、深度图、快照、内参和外参；外参必须与整机 URDF/TF 一致 |
 | 二维/三维激光雷达 | [激光雷达](../interface-catalog/primitive/lidar.md) | `LaserScan`、`PointCloud2`、`snapshot` |
 | 惯性测量单元（IMU） | [惯性测量单元](../interface-catalog/primitive/imu.md) | 角速度、线加速度、姿态 |
-| 机械臂/夹爪 | [机械臂](../interface-catalog/primitive/arm.md) | 关节命令与状态、夹爪命令与状态 |
+| 机械臂 | [机械臂](../interface-catalog/primitive/arm.md) | 关节命令与状态、笛卡尔位姿目标与末端位姿 |
+| 二指/平行夹爪 | [夹爪](../interface-catalog/primitive/gripper.md) | `info`、`move`、`grip`、`open`、`stop`、`state` |
 | 音频设备 | [音频](../interface-catalog/primitive/audio.md) | 麦克风、扬声器、设备选择 |
 | URDF/TF | [机器人描述](../interface-catalog/primitive/robot-description.md) | `robot_description`、TF |
 | 设备健康 | [设备健康](../interface-catalog/primitive/health.md) | 提供方健康样本 |

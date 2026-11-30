@@ -1,26 +1,26 @@
 # 接入现有 Python 功能
 
-本页只讨论一个具体案例。已有一个 Python 程序，能通过厂商 SDK 控制机械臂和末端夹爪抓取积木，现在要把这项功能接入 Robonix。示例假设目标积木已经完成识别和定位，重点说明机械臂、夹爪控制与抓取流程如何接入；如果原程序还直接访问相机或力传感器，也要分别接入对应原语。
+本页只讨论一个具体案例。已有一个 Python 程序，能通过厂商 SDK 控制机械臂关节运动完成一次积木抓取动作，现在要把这项功能接入 Robonix。示例假设目标积木已经完成识别和定位，重点说明机械臂关节控制与任务执行流程如何拆分到原语（Primitive）与技能（Skill）；真实末端夹爪应单独实现 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 能力约定（Contract），不通过 `arm/joint_command` 控制，相机或力传感器也应分别接入对应标准原语。
 
 ## 1. 先确定边界
 
 职责边界固定如下：
 
-- 连接机械臂和夹爪控制器、发送关节命令、读取关节状态属于**原语**（Primitive）。
-- 根据已定位的目标生成动作序列并完成一次抓取积木属于**技能**（Skill）。
-- 机器人部署仓库只选择这两个软件包，并填写本体相关配置。
+- 连接机械臂控制器、发送关节命令、读取关节状态属于**原语**。
+- 根据已定位的目标生成动作序列并完成一次抓取积木属于**技能**。
+- 机器人部署仓库（Robot Deployment）只选择这些软件包（Package），并填写本体相关配置。
 - Robonix 主仓库提供运行时、Python 接口和标准能力约定，不保存厂商 SDK 或抓取算法。
 
-现有脚本可以保留抓取流程，但直接调用 SDK 的代码必须下沉到原语。技能只能通过标准机械臂能力控制硬件。
+现有脚本可以保留抓取流程，但直接调用 SDK 的代码必须下沉到原语。技能只能通过标准原语能力控制硬件。
 
 ## 2. 仓库关系
 
-推荐发布为三个独立仓库：
+推荐发布为三个独立仓库（若末端夹爪走独立通信总线，再增加一个 `primitive-<vendor>-<model>-gripper-rbnx` 原语仓库）：
 
 | 仓库 | 保存的内容 |
 |---|---|
-| `primitive-<vendor>-arm-rbnx` | 机械臂与夹爪的厂商 SDK 适配、关节命令、关节状态、设备关闭与安全限制 |
-| `skill-grasp-block-rbnx` | 原抓取算法、任务输入输出，以及对机械臂原语的调用 |
+| `primitive-<vendor>-arm-rbnx` | 机械臂厂商 SDK 适配、关节命令、关节状态、设备关闭与安全限制 |
+| `skill-grasp-block-rbnx` | 原抓取算法、任务输入输出，以及对机械臂（及夹爪）原语的调用 |
 | `robot-<vendor>-<model>` | 整机 URDF、Soma、部署清单和本体配置 |
 
 不需要把原抓取仓库复制进 `syswonder/robonix`。如果原仓库只维护抓取功能，可以保留其 Git 历史并将它整理为 `skill-grasp-block-rbnx`；厂商 SDK 适配放到新的原语仓库。
@@ -28,10 +28,10 @@
 最短的标准迁移路径是：
 
 1. 在原抓取仓库中，把算法使用的 SDK 调用收敛成 `ArmPort`；
-2. 新建机械臂原语仓库，用标准关节命令和关节状态能力包装机械臂与夹爪的厂商 SDK；
+2. 新建机械臂原语仓库，用标准关节命令和关节状态能力包装机械臂的厂商 SDK；
 3. 在原抓取仓库中加入技能清单、能力约定和 Robonix 入口；
 4. 让技能通过 Atlas 连接机械臂原语，不再导入厂商 SDK；
-5. 在机器人部署仓库中引用两个软件包并完成整机验收。
+5. 在机器人部署仓库中引用软件包并完成整机验收。
 
 如果原脚本还直接访问相机、力传感器或其他设备，也要按同一原则改为对应标准原语；不能把这些硬件访问继续留在技能中。
 
@@ -84,7 +84,7 @@ def grasp_block(arm: ArmPort, target: str) -> tuple[bool, str]:
     return success, f"target={target}, grasp_confirmed={success}"
 ```
 
-`load_target_pose`、`plan_grasp_sequence` 和 `verify_grasp_result` 代表原项目中已经验证过的目标读取、接近、闭合夹爪、抬起与结果确认逻辑；接入时保留这些实现，只把每一步中的 SDK 调用改成 `ArmPort`。`step.tolerances` 来自本体标定，旋转关节使用弧度，移动关节使用米。机械臂关节和夹爪关节都用名称区分，出现在同一组命令与状态中。原脚本仍可使用一个 SDK 版 `ArmPort` 做回归；Robonix 技能使用下一节的运行时版本。
+`load_target_pose`、`plan_grasp_sequence` 和 `verify_grasp_result` 代表原项目中已经验证过的目标读取、接近、抬起与结果确认逻辑；接入时保留这些实现，只把每一步中的机械臂 SDK 调用改成 `ArmPort`（末端夹爪开合在实际项目中同理抽出为基于 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 的端口）。`step.tolerances` 来自本体标定，旋转关节使用弧度，移动关节使用米。原脚本仍可使用一个 SDK 版 `ArmPort` 做回归；Robonix 技能使用下一节的运行时版本。
 
 ## 4. 将厂商 SDK 接入机械臂原语
 
@@ -121,7 +121,7 @@ capabilities:
     transport: ros2
 ```
 
-两个业务约定分别负责关节命令输入和关节状态输出；生命周期 Driver 由框架自动提供。关节名、位置、速度和作用力使用 `sensor_msgs/JointState`；其中 `effort` 对旋转关节表示力矩，对移动关节表示力。夹爪关节也放在同一消息中。
+两个业务约定分别负责关节命令输入和关节状态输出；生命周期 Driver 由框架自动提供。关节名、位置、速度和作用力使用 `sensor_msgs/JointState`；其中 `effort` 对旋转关节表示力矩，对移动关节表示力。需要 URDF/TF 渲染夹爪开度时，`joint_states` 可附带从动夹爪关节，但夹爪控制与状态反馈不走这两条接口。
 
 原语的关键适配代码如下：
 
