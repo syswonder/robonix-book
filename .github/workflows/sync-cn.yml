@@ -1,0 +1,56 @@
+name: Sync documentation to China
+
+on:
+  workflow_run:
+    workflows: [Validate and deploy documentation]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+concurrency:
+  group: robonix-book-cn
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      # Resolve the newest successful main build at execution time, so an older
+      # queued workflow cannot overwrite the server with an older catalog.
+      - name: Find latest successful main build
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/docs.yml/runs?branch=main&status=success&per_page=20" --jq '[.workflow_runs[] | select(.event == "push")][0].id')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: artifact
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Upload to restricted receiver
+        env:
+          DEPLOY_KEY: ${{ secrets.BOOK_CN_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.BOOK_CN_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/book_cn"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          trap 'rm -f "$HOME/.ssh/book_cn"' EXIT
+          gzip -1 -c artifact/artifact.tar | ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -i "$HOME/.ssh/book_cn" book-deploy@59.110.140.91
+      - name: Verify documentation
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 30 https://book.robonix.cn/ -o /dev/null
+          curl --fail --silent --show-error --retry 3 --max-time 30 https://book.robonix.cn/getting-started/quickstart -o /dev/null
