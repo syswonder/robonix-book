@@ -30,11 +30,11 @@ title: 本体服务
 |---|---|---|
 | `robonix/primitive/chassis/odom` | 底盘组件、线速度、角速度和 `moving` 指标 | 样本年龄不超过 2 秒才新鲜；线速度模长大于 `0.02 m/s` 或角速度模长大于 `0.03 rad/s` 时为移动 |
 | `robonix/primitive/arm/joint_states` | 机械臂、关节位置和 `ActuatorState` | 样本年龄不超过 2 秒才新鲜；关节名和位置按数组索引对应 |
-| `robonix/primitive/gripper/state` | 夹爪组件、开口宽度以及 `grasp_state`、`motion_state` 指标 | 样本年龄不超过 2 秒才新鲜；`opening_width_valid` 为 `false` 或枚举值为 `UNKNOWN` 时对应标量质量标为 `UNAVAILABLE` |
+| `robonix/primitive/gripper/state` | 夹爪组件、开口宽度以及 `grasp_state`、`motion_state` 指标 | 样本年龄从 `GripperState.stamp` 起算，`stamp` 为 `(0, 0)` 时才从 Soma 收到样本的时刻起算，不超过 2 秒才新鲜；`opening_width_valid` 为 `false` 或枚举值为 `UNKNOWN` 时对应标量质量标为 `UNAVAILABLE`；样本新鲜但读数越出约定（开口宽度为负数或非有限值、枚举码未定义）时标为 `INVALID`；样本不新鲜时，有效读数和越界读数都标为 `STALE` |
 
 发现只以 Atlas 中实际注册的能力为准；仅在 `soma.yaml` 的 `exports` 写出路径不会创建提供方。反过来，Soma 也不会核对 YAML 声明与 Atlas 结果是否一致。没有发现任何 ROS 2 关节状态、夹爪状态或里程计源时，本体 YAML 与 URDF 接口仍可工作。日志和健康快照会明确记录缺少运行状态源。
 
-夹爪运行状态直接来自 [`robonix/primitive/gripper/state`](../primitive/gripper.md)，生成 `body/gripper/<provider_id>` 组件：开口宽度 `opening_width_m` 写入对应 `ActuatorState.position`（单位 `m`），设备上报的接触状态和开合运动状态分别写入 `grasp_state` 与 `motion_state` 指标。当已启动的原语软件包在 `rbnx-build/codegen/ros2_idl/install` 下构建了 `gripper` 消息叠加层时，Soma 启动运行状态读取器时会自动将该路径加入子进程环境。
+夹爪运行状态直接来自 [`robonix/primitive/gripper/state`](../primitive/gripper.md)，生成 `body/gripper/<provider_id>` 组件：开口宽度 `opening_width_m` 写入对应 `ActuatorState.position`（单位 `m`），设备上报的接触状态和开合运动状态分别写入 `grasp_state` 与 `motion_state` 指标。当已启动的原语软件包在 `rbnx-build/codegen/ros2_idl/install` 下构建了 `gripper` 消息叠加层时，Soma 用默认命令启动运行状态读取器时会自动将该路径加入子进程环境。`runtime_reader_command` 改为经 `docker exec` 在容器内启动读取器时（Webots 示例即如此），读取器运行在容器的环境中，需要在命令中自行加入 `-e PYTHONPATH -e LD_LIBRARY_PATH -e AMENT_PREFIX_PATH`，并把软件包目录挂载到容器内的相同路径。设备健康原语发布的快照在其 TTL 租约期内优先：期间 `get_health` 和 `health` 返回该原语的快照，由 ROS 2 运行状态（含夹爪状态）生成的快照暂停发布，租约到期后恢复。
 
 健康快照的 TTL 为 2 秒。快照当前包含 body、arm、joint、gripper、chassis、actuator 六类状态，速度与夹爪指标，以及新鲜度和运行状态 reader 警告。它不会从这些运动样本推断安全：`power_sources`、`safety`、`safety_endpoints` 和 `faults` 当前为空或未知。需要电源、急停、保护停止和设备故障时，应由设备健康原语提供真实样本，再由 [Vitals](vitals.md) 做规范化和阈值评估。
 

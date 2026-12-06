@@ -182,7 +182,7 @@ robot: acme_rover_01
 | 字段 | 类型与是否必填 | 如何填写 | 当前运行时行为 |
 |---|---|---|---|
 | `components[].id` | 字符串，必填 | 在这台机器的逻辑树中取稳定、可读的名称 | 必填非空；按 `body/<parent>/<id>` 展开为稳定组件路径 |
-| `components[].type` | 字符串，必填 | 填部件类别，例如 `mobile_base`、`rgbd_camera`、`manipulator` 或 `parallel_jaw_gripper` | 必填非空；接入设备健康原语时映射为标准组件类别 |
+| `components[].type` | 字符串，必填 | 填部件类别，例如 `mobile_base`、`rgbd_camera`、`arm` 或 `parallel_jaw_gripper` | 必填非空；接入设备健康原语时按类别名（不区分大小写）映射为标准组件类别：`body`/`mobile_base`、`arm`、`leg`、`joint`、`wheel`、`gripper`/`parallel_jaw_gripper`、`battery`、`computer`、`controller`、`end_effector`，以及 `sensor`、`camera`、`rgb_camera`、`depth_camera`、`rgbd_camera`、`lidar`、`lidar_2d`、`lidar_3d`、`imu`、`audio_io`（均归为传感器）；其他值归为未知类别 |
 | `components[].urdf_link` | 字符串，可选 | 填该部件在完整 URDF 中对应的真实 link | 原样保留，不检查 link 是否存在 |
 | `components[].urdf_joint` | 字符串，可选 | 填该部件或安装点对应的真实 joint | 原样保留，不检查 joint 是否存在 |
 | `components[].components` | 列表，可选 | 递归填写直接安装或逻辑从属的子部件 | 用于构成逻辑树 |
@@ -253,7 +253,7 @@ robot:
                 - { path: robonix/primitive/camera/intrinsics, description: "Read CameraInfo for the selected stream." }
                 - { path: robonix/primitive/camera/snapshot, description: "Capture one RGB frame." }
     - id: arm
-      type: manipulator
+      type: arm
       urdf_link: arm_base_link
       urdf_joint: arm_mount_joint
       exports:
@@ -293,7 +293,7 @@ description:
   cannot_do: ["climb stairs", "operate outdoors in rain"]
 ```
 
-Soma 在运行时自动发现并订阅 ROS 2 `chassis/odom`、`arm/joint_states` 和 `gripper/state`：样本年龄不超过 2 秒视为新鲜；夹爪的 `opening_width_m`、`grasp_state` 与 `motion_state` 直接来自设备上报（无有效读数或取值为 `UNKNOWN` 时标为 `UNAVAILABLE`），不需要在 `soma.yaml` 中配置开启位置标定值。若某个提供方尚未发出样本，快照中不会凭空生成对应运行态条目。
+Soma 在运行时自动发现并订阅 ROS 2 `chassis/odom`、`arm/joint_states` 和 `gripper/state`：样本年龄不超过 2 秒视为新鲜，夹爪样本年龄从 `GripperState.stamp` 起算，`stamp` 为 `(0, 0)` 时才从 Soma 收到样本的时刻起算；夹爪的 `opening_width_m`、`grasp_state` 与 `motion_state` 直接来自设备上报（无有效读数或取值为 `UNKNOWN` 时标为 `UNAVAILABLE`，样本新鲜但读数越出约定时标为 `INVALID`，样本过期时标为 `STALE`），不需要在 `soma.yaml` 中配置开启位置标定值。若某个提供方尚未发出样本，快照中不会凭空生成对应运行态条目。
 
 在部署清单中绑定这份文件：
 
@@ -356,6 +356,7 @@ rbnx logs -d /path/to/deploy/rbnx-boot/logs -t soma --json
 | footprint 解析失败 | 检查 `base_frame`、至少 3 个有限二元顶点和非退化边；另用几何工具或 RViz2 检查顶点顺序、自交和原点包含关系 |
 | footprint RPC 返回 `FAILED_PRECONDITION` | `robot.footprint` 是可选启动字段，但调用该 RPC 前必须声明有效轮廓 |
 | 夹爪状态缺失或标为过期 | 核对提供方是否以 ROS 2 传输注册 `robonix/primitive/gripper/state`、是否已构建 `gripper` 的 `ros2_idl` 叠加层，以及 2 秒新鲜度 |
+| `[soma/body] component '<id>' still defines state.open_position_m, which is no longer read; ...` | 旧版 `soma.yaml` 仍在部件下写了 `state.open_position_m`；Soma 已不再读取该字段，删除它，并由夹爪原语发布 `robonix/primitive/gripper/state` |
 | YAML 中有部件但 Atlas 中没有提供方 | Soma 不做 `exports` 与部署清单的引用完整性检查；修正实例 `name`、包清单或启动失败 |
 
 最后要明确当前边界。Soma 不验证部件 ID 唯一性，不交叉检查 URDF 的 link、joint、root、提供方或能力路径，也不验证通用尺寸和质量。它没有传感器外参接口，源码中的 description 约定也尚未由 Soma 注册或实现；相机外参应走相机能力或完整 URDF/TF。仅使用 ROS 2 运行状态回退时不会填充电源、安全和故障事实（这些字段需要 `robonix/primitive/health/stream` 提供方），且一个 Soma 进程只服务一台机器人。接口和聚合细节见[本体服务](../interface-catalog/system/soma.md)。

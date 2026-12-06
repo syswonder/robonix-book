@@ -63,7 +63,7 @@ sim 容器内 rmw_zenohd（router, listen :7447）
 - explore 容器不读该文件：它的 entrypoint 用 `ROBONIX_ZENOH_ROUTER` / `ROBONIX_ZENOH_MODE` 环境变量把镜像内自带的默认模板改写成等效 client 配置；
 - sim 容器内的 driver 与 router 同网络命名空间，容器内直连。
 
-控制面与数据面分离：driver 的生命周期注册走 Atlas（`BOARD_ATLAS` 指向板子的 50051 端口），ROS 话题走 Zenoh。Pilot 调用 VLM 走 HTTPS，主机有代理而板子没有直连外网时用 ssh 反向隧道（4.3 节）。
+控制面与数据面分离：driver 的生命周期注册走 Atlas（`BOARD_ATLAS` 指向板子的 50051 端口），ROS 话题走 Zenoh。Pilot 调用 VLM 走 HTTPS，板子需要能访问 VLM 上游。
 
 ## 2. 两台机器的准备
 
@@ -92,7 +92,7 @@ ssh -o BatchMode=yes aibox-ubuntu 'docker ps'
 
 **预期结果：** 最后一条 ssh 直接打印主机上的容器列表，状态码 0。
 
-反向（主机 → 板子）也要一条免密别名 `aibox`：主机侧的 NPU 环境脚本以它为默认 ssh 目标（`system/scene/scripts/prepare_aibox_npu_env.sh` 的 `AIBOX_SSH_TARGET`，见 2.4 节），4.3 节的隧道和第 5 节的登录也用它。在**主机**上执行：
+反向（主机 → 板子）也要一条免密别名 `aibox`：主机侧的 NPU 环境脚本以它为默认 ssh 目标（`system/scene/scripts/prepare_aibox_npu_env.sh` 的 `AIBOX_SSH_TARGET`，见 2.4 节），第 5 节的登录也用它。在**主机**上执行：
 
 ```bash
 # 主机上生成密钥并授权给板子的 root（板子按 root 登录，见 2.3 节）
@@ -245,32 +245,11 @@ cp examples/webots-aibox/vlm.env.example           /root/robonix/run/vlm.env
 
 | 文件 | 谁读它 | 要改什么 |
 |---|---|---|
-| `run/webots-ubuntu.env` | `boot.env` source，全栈继承 | 两个 IP；走 VLM 隧道时取消代理三行的注释 |
+| `run/webots-ubuntu.env` | `boot.env` source，全栈继承 | 两个 IP |
 | `run/zenoh-aibox.json5` | mapping/nav2/scene 初始化 rmw 时读（`ZENOH_SESSION_CONFIG_URI` 指向） | `connect.endpoints` 里的主机 IP |
 | `run/vlm.env` | Pilot（清单里 `${VLM_*}` 引用，缺一 Pilot 拒绝启动） | 真实凭据；该文件不离开板子 |
 
 `run/` 是部署机位目录，里面文件都不要提交进 git（见第 4 节开头的说明）；`webots-ubuntu.env` 里 `ROBONIX_ADVERTISE_HOST=172.17.0.1` 是 docker 网桥地址，Vitals 等板上容器经它访问板上的组件，通常无需修改。
-
-### 4.3 VLM 反向隧道（可选）
-
-板子不能直连 VLM 上游、而主机有 HTTP 代理（如监听 `127.0.0.1:7897`）时，在主机开一条反向隧道，独占一个终端：
-
-```bash
-ssh -N -o ServerAliveInterval=30 -R 127.0.0.1:18080:127.0.0.1:7897 aibox
-```
-
-并按 4.2 节打开 `run/webots-ubuntu.env` 里的代理三行（`HTTPS_PROXY`/`HTTP_PROXY` 指向 `127.0.0.1:18080`）。先验证全链路再启动，否则故障会延迟到最后一个对话任务才暴露：
-
-```bash
-# 主机：本地代理可访问外网（返回任意 HTTP 状态码均可，超时即失败）
-curl -sx http://127.0.0.1:7897 -o /dev/null -w '%{http_code}\n' https://www.baidu.com
-
-# 板子：隧道 → 主机代理 → VLM 上游
-set -a; source /root/robonix/run/vlm.env; set +a
-curl -sx http://127.0.0.1:18080 -o /dev/null -w '%{http_code}\n' "$VLM_BASE_URL"
-```
-
-**预期结果：** 两条 curl 都返回 HTTP 状态码（如 `200`）。
 
 ## 5. 构建并启动全栈
 
@@ -366,7 +345,7 @@ pgrep -fa "rbnx start"
 - **`ssh -o BatchMode=yes aibox-ubuntu true` 失败**：2.1 节的密钥或别名未正确配置；boot 会在启动第一个原语时失败，先修复 ssh。
 - **包裹脚本报 `sim container ... is not running`**：start 钩子启动时先探测容器；仿真未启动（或运行在其他容器名下）。先按第 3 节启动仿真，再执行 boot。
 - **boot 在开头的 prerequisites 阶段长时间停留**：某个包的构建标记缺失（第 5 节的 `rbnx build` 未执行或中途失败）时，boot 会在启动任何组件前内联补执行该包的 build.sh，explore 的冷构建含 docker build，可达数分钟。中断后先单独执行 `rbnx build -f robonix_manifest.yaml`，完成后再 boot。
-- **Pilot 在 `rbnx caps` 里缺失 / `rbnx ask` 找不到它**：Pilot 启动早期要探测 VLM 的上下文窗口，该请求无超时，隧道阻塞会使启动无限期挂起。重启 boot；若复现，先检查 4.3 节的隧道。
+- **Pilot 在 `rbnx caps` 里缺失 / `rbnx ask` 找不到它**：Pilot 启动早期要探测 VLM 的上下文窗口，该请求无超时，板子访问不到 VLM 上游会使启动无限期挂起。重启 boot；若复现，先在板子上确认能访问 `$VLM_BASE_URL`。
 - **重启 provider 报 already registered**：上一实例要等 Atlas GC（90 s 后标 TERMINATED，约 10 min 后移除）。先按第 7 节终止残留的 `rbnx start` 包裹进程，再整栈重启。
 - **重新部署后话题或 /map 消失**：机器地址发生变化。刷新 `run/webots-ubuntu.env`、`run/zenoh-aibox.json5` 的 IP 与 `remote.env` 的 `SIM_HOST_IP` / `BOARD_ATLAS`，然后 shutdown + boot。
 - **导航目标频繁 FAILED/CANCELED、探索覆盖远小于房间**：见第 6 节的 `default_server_timeout` 提醒；RViz 里机器人原地旋转、frontier 全部 unreachable 是典型症状。

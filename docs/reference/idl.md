@@ -6,12 +6,12 @@ hide_table_of_contents: true
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 351 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
+本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 379 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
 
 <details className="idl-package-index">
 <summary>展开 ROS package 索引</summary>
 
-[action_msgs](#action_msgs) · [actionlib_msgs](#actionlib_msgs) · [asr](#asr) · [audio](#audio) · [builtin_interfaces](#builtin_interfaces) · [camera](#camera) · [chassis](#chassis) · [chronos](#chronos) · [composition_interfaces](#composition_interfaces) · [diagnostic_msgs](#diagnostic_msgs) · [executor](#executor) · [geometry_msgs](#geometry_msgs) · [gripper](#gripper) · [hand](#hand) · [health](#health) · [liaison](#liaison) · [lidar](#lidar) · [lifecycle](#lifecycle) · [lifecycle_msgs](#lifecycle_msgs) · [map](#map) · [memgraph](#memgraph) · [memory](#memory) · [module_health](#module_health) · [nav_msgs](#nav_msgs) · [navigation](#navigation) · [perception](#perception) · [pilot](#pilot) · [quadruped](#quadruped) · [rcl_interfaces](#rcl_interfaces) · [rosgraph_msgs](#rosgraph_msgs) · [semantic_map](#semantic_map) · [sensor_msgs](#sensor_msgs) · [shape_msgs](#shape_msgs) · [soma](#soma) · [speech](#speech) · [statistics_msgs](#statistics_msgs) · [std_msgs](#std_msgs) · [std_srvs](#std_srvs) · [stereo_msgs](#stereo_msgs) · [test_msgs](#test_msgs) · [trajectory_msgs](#trajectory_msgs) · [tts](#tts) · [unique_identifier_msgs](#unique_identifier_msgs) · [verifier](#verifier) · [visualization_msgs](#visualization_msgs) · [vitals](#vitals) · [voiceprint](#voiceprint)
+[action_msgs](#action_msgs) · [actionlib_msgs](#actionlib_msgs) · [asr](#asr) · [audio](#audio) · [builtin_interfaces](#builtin_interfaces) · [camera](#camera) · [chassis](#chassis) · [chronos](#chronos) · [composition_interfaces](#composition_interfaces) · [diagnostic_msgs](#diagnostic_msgs) · [drone](#drone) · [executor](#executor) · [geometry_msgs](#geometry_msgs) · [gripper](#gripper) · [hand](#hand) · [health](#health) · [keystone](#keystone) · [liaison](#liaison) · [lidar](#lidar) · [lifecycle](#lifecycle) · [lifecycle_msgs](#lifecycle_msgs) · [map](#map) · [memgraph](#memgraph) · [memory](#memory) · [module_health](#module_health) · [nav_msgs](#nav_msgs) · [navigation](#navigation) · [perception](#perception) · [pilot](#pilot) · [quadruped](#quadruped) · [rcl_interfaces](#rcl_interfaces) · [rosgraph_msgs](#rosgraph_msgs) · [semantic_map](#semantic_map) · [sensor_msgs](#sensor_msgs) · [sentinel](#sentinel) · [shape_msgs](#shape_msgs) · [soma](#soma) · [speech](#speech) · [statistics_msgs](#statistics_msgs) · [std_msgs](#std_msgs) · [std_srvs](#std_srvs) · [stereo_msgs](#stereo_msgs) · [test_msgs](#test_msgs) · [trajectory_msgs](#trajectory_msgs) · [tts](#tts) · [unique_identifier_msgs](#unique_identifier_msgs) · [verifier](#verifier) · [visualization_msgs](#visualization_msgs) · [vitals](#vitals) · [voiceprint](#voiceprint)
 
 </details>
 
@@ -530,6 +530,80 @@ uint64 uncertainty_ns
 string reason
 ```
 
+### ClockModelParameters `msg` {/* #chronos-msg-clockmodelparameters-msg */}
+
+`chronos/msg/ClockModelParameters.msg`
+
+```rosidl
+# Synchronization states mirror Chronos DomainState.
+uint8 STATE_INITIALIZING=0
+uint8 STATE_TRACKING=1
+uint8 STATE_HOLDOVER=2
+uint8 STATE_RESET=3
+uint8 STATE_UNSYNCED=4
+uint8 STATE_FAULT=5
+
+# Identity belongs to these coefficients and may predate current domain status.
+uint64 generation
+uint64 reference_generation
+uint64 model_version
+uint8 state
+int64 device_anchor_ns
+int64 reference_anchor_ns
+# Round (normalized_device_ns - device_anchor_ns) * rate_adjust_ppb / 1e9
+# to the nearest integer, with ties away from zero.
+int64 rate_adjust_ppb
+int64 residual_offset_ns
+uint64 uncertainty_ns
+int64 valid_from_device_ns
+int64 valid_until_device_ns
+uint64 sample_count
+uint64 last_observation_steady_ns
+# When has_wrap_period=false, consumers ignore wrap_period_ns; encoders set it to zero.
+bool has_wrap_period
+uint64 wrap_period_ns
+int64 latest_raw_device_ns
+int64 wrap_offset_ns
+```
+
+### ClockModelSnapshot `msg` {/* #chronos-msg-clockmodelsnapshot-msg */}
+
+`chronos/msg/ClockModelSnapshot.msg`
+
+```rosidl
+# Synchronization states mirror Chronos DomainState.
+uint8 STATE_INITIALIZING=0
+uint8 STATE_TRACKING=1
+uint8 STATE_HOLDOVER=2
+uint8 STATE_RESET=3
+uint8 STATE_UNSYNCED=4
+uint8 STATE_FAULT=5
+
+# These fields describe current domain status.
+string domain_id
+uint64 generation
+uint64 reference_generation
+uint64 model_version
+uint8 state
+string reason
+
+# model identity is carried separately because retained coefficients may be older.
+# When has_model=false, consumers ignore model and encoders clear its payload.
+bool has_model
+chronos/msg/ClockModelParameters model
+```
+
+### ClockModelsSnapshot `msg` {/* #chronos-msg-clockmodelssnapshot-msg */}
+
+`chronos/msg/ClockModelsSnapshot.msg`
+
+```rosidl
+# Complete affine-domain model view for late-joining consumers.
+uint64 published_steady_ns
+uint64 reference_generation
+chronos/msg/ClockModelSnapshot[] domains
+```
+
 ### ClockQualitySnapshot `msg` {/* #chronos-msg-clockqualitysnapshot-msg */}
 
 `chronos/msg/ClockQualitySnapshot.msg`
@@ -573,6 +647,25 @@ string reason
 ---
 # Current wall time in RFC 3339 with the Chronos process's local UTC offset.
 string datetime
+```
+
+### ObserveDeviceTimestamp `srv` {/* #chronos-srv-observedevicetimestamp-srv */}
+
+`chronos/srv/ObserveDeviceTimestamp.srv`
+
+```rosidl
+# Raw device time only; Chronos captures the reference at its own ingress.
+string domain_id
+string session_id
+uint64 device_generation
+# Increase within a session and device generation. An identity change resets
+# the model and returns accepted=false. Submit the next fresh observation.
+uint64 sequence_id
+int64 device_timestamp_ns
+---
+# True only after the core accepts the observation, not merely queue admission.
+bool accepted
+string reason
 ```
 
 ### ReferenceQuality `msg` {/* #chronos-msg-referencequality-msg */}
@@ -790,6 +883,56 @@ byte passed
 DiagnosticStatus[] status
 ```
 
+## drone
+
+### Hover `srv` {/* #drone-srv-hover-srv */}
+
+`drone/srv/Hover.srv`
+
+```rosidl
+---
+std_msgs/String status
+```
+
+### Land `srv` {/* #drone-srv-land-srv */}
+
+`drone/srv/Land.srv`
+
+```rosidl
+---
+std_msgs/String status
+```
+
+### Rth `srv` {/* #drone-srv-rth-srv */}
+
+`drone/srv/Rth.srv`
+
+```rosidl
+---
+std_msgs/String status
+```
+
+### State `srv` {/* #drone-srv-state-srv */}
+
+`drone/srv/State.srv`
+
+```rosidl
+---
+float32 altitude     # altitude relative to the takeoff point, in metres
+string  flight_mode  # current flight mode reported by the provider
+bool    in_air       # whether the drone is currently airborne
+```
+
+### Takeoff `srv` {/* #drone-srv-takeoff-srv */}
+
+`drone/srv/Takeoff.srv`
+
+```rosidl
+float32 altitude  # target altitude relative to the takeoff point, in metres; a value <= 0 uses the provider default
+---
+std_msgs/String status
+```
+
 ## executor
 
 ### CancelAll `srv` {/* #executor-srv-cancelall-srv */}
@@ -797,6 +940,7 @@ DiagnosticStatus[] status
 `executor/srv/CancelAll.srv`
 
 ```rosidl
+string session_token
 ---
 bool success
 ```
@@ -822,6 +966,7 @@ string input_schema_json
 string action
 string plan_id
 uint64 wait_ms
+string session_token
 ---
 bool success
 bool completed
@@ -878,6 +1023,9 @@ pilot/RtdlNode node
 # CLOSE uses node_index, exactly once per operator, innermost first.
 # END requires a root and all operators closed. Invalid input terminates with
 # invalid_argument; capability failures remain ordinary RtdlEvent messages.
+
+# START only. Executor consumes the Keystone credential before admitting the plan.
+string auth_session_token
 ```
 
 ### ListActivePlans `srv` {/* #executor-srv-listactiveplans-srv */}
@@ -1724,6 +1872,211 @@ float32 battery_percent      # battery percentage 0-100, -1 if no battery
 HealthState state            # server_stream: push 1 frame per cycle
 ```
 
+## keystone
+
+### AdminDeleteUser `srv` {/* #keystone-srv-admindeleteuser-srv */}
+
+`keystone/srv/AdminDeleteUser.srv`
+
+```rosidl
+string session_token
+string target_user_id
+---
+```
+
+### AdminResetVoiceprint `srv` {/* #keystone-srv-adminresetvoiceprint-srv */}
+
+`keystone/srv/AdminResetVoiceprint.srv`
+
+```rosidl
+string session_token
+string target_user_id
+---
+keystone/User user
+```
+
+### AdminUpdateUser `srv` {/* #keystone-srv-adminupdateuser-srv */}
+
+`keystone/srv/AdminUpdateUser.srv`
+
+```rosidl
+string session_token
+string target_user_id
+bool enabled
+string[] roles
+bool voice_guard_enabled
+---
+keystone/User user
+```
+
+### ChangePassword `srv` {/* #keystone-srv-changepassword-srv */}
+
+`keystone/srv/ChangePassword.srv`
+
+```rosidl
+string session_token
+string current_password
+string new_password
+---
+```
+
+### GetProfile `srv` {/* #keystone-srv-getprofile-srv */}
+
+`keystone/srv/GetProfile.srv`
+
+```rosidl
+string session_token
+---
+keystone/User user
+```
+
+### GetSystemConfig `srv` {/* #keystone-srv-getsystemconfig-srv */}
+
+`keystone/srv/GetSystemConfig.srv`
+
+```rosidl
+string session_token
+---
+bool signup_enabled
+```
+
+### GetVoiceprintPreview `srv` {/* #keystone-srv-getvoiceprintpreview-srv */}
+
+`keystone/srv/GetVoiceprintPreview.srv`
+
+```rosidl
+string session_token
+---
+bool available
+uint8[] audio_data
+uint32 sample_rate_hz
+uint64 updated_at_ms
+```
+
+### ListUsers `srv` {/* #keystone-srv-listusers-srv */}
+
+`keystone/srv/ListUsers.srv`
+
+```rosidl
+string session_token
+---
+keystone/User[] users
+```
+
+### Login `srv` {/* #keystone-srv-login-srv */}
+
+`keystone/srv/Login.srv`
+
+```rosidl
+string username
+string password
+---
+string session_token
+uint64 expires_at_ms
+keystone/User user
+```
+
+### Logout `srv` {/* #keystone-srv-logout-srv */}
+
+`keystone/srv/Logout.srv`
+
+```rosidl
+string session_token
+---
+```
+
+### Register `srv` {/* #keystone-srv-register-srv */}
+
+`keystone/srv/Register.srv`
+
+```rosidl
+string username
+string display_name
+string email
+string password
+---
+string session_token
+uint64 expires_at_ms
+keystone/User user
+```
+
+### ReplaceVoiceprint `srv` {/* #keystone-srv-replacevoiceprint-srv */}
+
+`keystone/srv/ReplaceVoiceprint.srv`
+
+```rosidl
+string session_token
+uint8[] audio_data
+uint32 sample_rate_hz
+string voiceprint_provider_id
+---
+keystone/User user
+```
+
+### UnbindVoiceprint `srv` {/* #keystone-srv-unbindvoiceprint-srv */}
+
+`keystone/srv/UnbindVoiceprint.srv`
+
+```rosidl
+string session_token
+---
+keystone/User user
+```
+
+### UpdateProfile `srv` {/* #keystone-srv-updateprofile-srv */}
+
+`keystone/srv/UpdateProfile.srv`
+
+```rosidl
+string session_token
+string display_name
+string email
+---
+keystone/User user
+```
+
+### UpdateSystemConfig `srv` {/* #keystone-srv-updatesystemconfig-srv */}
+
+`keystone/srv/UpdateSystemConfig.srv`
+
+```rosidl
+string session_token
+bool signup_enabled
+---
+bool signup_enabled
+```
+
+### User `msg` {/* #keystone-msg-user-msg */}
+
+`keystone/msg/User.msg`
+
+```rosidl
+string user_id
+string username
+string display_name
+string email
+bool enabled
+string[] roles
+bool voice_guard_enabled
+bool voiceprint_enrolled
+bool password_change_required
+uint64 created_at_ms
+uint64 updated_at_ms
+```
+
+### VerifyVoice `srv` {/* #keystone-srv-verifyvoice-srv */}
+
+`keystone/srv/VerifyVoice.srv`
+
+```rosidl
+string session_token
+string external_subject_id
+float32 confidence
+---
+keystone/User user
+bool verified
+```
+
 ## liaison
 
 ### FinishVoiceCapture `srv` {/* #liaison-srv-finishvoicecapture-srv */}
@@ -1747,6 +2100,8 @@ HealthState state            # server_stream: push 1 frame per cycle
 
 # Session to finish, exactly as returned in the VoiceEvent stream.
 string session_id
+# Opaque Keystone login session when Keystone is configured.
+string session_token
 ---
 # False when no capture is currently running under this session id -- for
 # example the utterance already ended on its own between the user pressing
@@ -1764,6 +2119,7 @@ string detail
 
 ```rosidl
 # Read the current robot-local wake-word interaction state.
+string session_token  # Keystone session of the account reading its status
 ---
 bool enabled
 string state
@@ -1796,6 +2152,7 @@ string session_id
 bool enabled
 string mic_provider_id
 string speaker_provider_id
+string session_token           # Keystone login session that owns hands-free turns
 ---
 bool ok
 bool enabled
@@ -1821,6 +2178,7 @@ string  voiceprint_node_id      # ""
 string  tts_node_id             # ""
 string  speaker_node_id         # ""
 string  context_json            # extra fields merged into Task.context_json
+string  session_token           # opaque Keystone login session validated before internal forwarding
 ---
 liaison/VoiceEvent event        # streamed
 ```
@@ -1872,6 +2230,7 @@ uint64           timestamp_ms
 ```rosidl
 # Subscribe to voice events emitted by Liaison's current robot-local
 # hands-free loop. This is observational; it does not own microphone input.
+string session_token  # Keystone session of the account observing its voice turns
 ---
 liaison/VoiceEvent event
 ```
@@ -2986,6 +3345,10 @@ string session_id
 uint32 round
 RtdlNode[] nodes
 uint32 root_index
+# Internal-only credential copied from Task. Pilot clears it from every Plan
+# event sent to clients; Executor consumes it once to obtain canonical identity
+# from Keystone and clears it before running the tree.
+string auth_session_token
 ```
 
 ### RtdlNode `msg` {/* #pilot-msg-rtdlnode-msg */}
@@ -3117,6 +3480,10 @@ string text
 uint8[] audio_data
 string context_json
 uint64 timestamp_ms
+# Opaque Keystone credential installed by Liaison or supplied by a direct
+# caller. Pilot validates it when Keystone is required and forwards it to
+# Executor for revalidation before capability dispatch.
+string auth_session_token
 ```
 
 ### TaskStateEvent `msg` {/* #pilot-msg-taskstateevent-msg */}
@@ -4980,6 +5347,29 @@ std_msgs/Header header      # stamp is system time for which measurement was val
 
 builtin_interfaces/Time time_ref  # corresponding time from this external source
 string source                     # (optional) name of time source
+```
+
+## sentinel
+
+### ListRules `srv` {/* #sentinel-srv-listrules-srv */}
+
+`sentinel/srv/ListRules.srv`
+
+```rosidl
+string session_token
+---
+string rules_json
+```
+
+### ReplaceRules `srv` {/* #sentinel-srv-replacerules-srv */}
+
+`sentinel/srv/ReplaceRules.srv`
+
+```rosidl
+string session_token
+string rules_json
+---
+string rules_json
 ```
 
 ## shape_msgs
@@ -7002,6 +7392,7 @@ string  user_name        # human-friendly label (free-form)
 uint8[] audio_data       # raw PCM bytes, length >= 1 second is recommended
 string  encoding         # "pcm_s16le" | "wav"; empty -> pcm_s16le
 uint32  sample_rate_hz   # sample rate of audio_data; 0 -> 16000
+bool    replace_existing # permit replacing this user_id after duplicate checks
 ---
 bool    success
 string  error            # non-empty on failure

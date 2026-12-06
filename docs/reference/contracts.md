@@ -2,7 +2,7 @@
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页罗列 `capabilities/` 下的所有标准能力约定（共 139 条）。
+本页罗列 `capabilities/` 下的所有标准能力约定（共 164 条）。
 载荷列链到对应的 [ROS IDL](idl.md)。概念与字段含义见 [接口目录](../interface-catalog/index.md)。
 
 :::warning[后向兼容：已有命名空间 Driver]
@@ -49,6 +49,11 @@
 | `robonix/primitive/chassis/move` | Low-level bounded chassis motion command without global path planning. | 是 | primitive | `rpc` | [`chassis/srv/ExecuteMoveCommand.srv`](idl.md#chassis-srv-executemovecommand-srv) | `primitive/chassis/move.v1.toml` |
 | `robonix/primitive/chassis/odom` | Raw chassis odometry in the local odom frame. | 是 | primitive | `topic_out` | [`common_interfaces/nav_msgs/msg/Odometry.msg`](idl.md#common-interfaces-nav-msgs-msg-odometry-msg) | `primitive/chassis/odom.v1.toml` |
 | `robonix/primitive/chassis/twist_in` | Velocity command input consumed by a chassis controller. | 是 | primitive | `topic_in` | [`common_interfaces/geometry_msgs/msg/Twist.msg`](idl.md#common-interfaces-geometry-msgs-msg-twist-msg) | `primitive/chassis/twist_in.v1.toml` |
+| `robonix/primitive/drone/hover` | Emergency hover: immediately cancel the current motion. | 是 | primitive | `rpc` | [`drone/srv/Hover.srv`](idl.md#drone-srv-hover-srv) | `primitive/drone/hover.v1.toml` |
+| `robonix/primitive/drone/land` | Land in place. | 是 | primitive | `rpc` | [`drone/srv/Land.srv`](idl.md#drone-srv-land-srv) | `primitive/drone/land.v1.toml` |
+| `robonix/primitive/drone/rth` | Return to the takeoff point and land. | 是 | primitive | `rpc` | [`drone/srv/Rth.srv`](idl.md#drone-srv-rth-srv) | `primitive/drone/rth.v1.toml` |
+| `robonix/primitive/drone/state` | Vehicle state: altitude, flight mode, and in-air status. | 是 | primitive | `rpc` | [`drone/srv/State.srv`](idl.md#drone-srv-state-srv) | `primitive/drone/state.v1.toml` |
+| `robonix/primitive/drone/takeoff` | Take off and hover to the specified altitude (meters). | 是 | primitive | `rpc` | [`drone/srv/Takeoff.srv`](idl.md#drone-srv-takeoff-srv) | `primitive/drone/takeoff.v1.toml` |
 | `robonix/primitive/gripper/grip` | Dispatch gripping with an optional expected object width; observe state for contact and measured opening. | 是 | primitive | `rpc` | [`gripper/srv/Grip.srv`](idl.md#gripper-srv-grip-srv) | `primitive/gripper/grip.v1.toml` |
 | `robonix/primitive/gripper/info` | Report opening-width and gripping-force ranges, accepted grip request forms, and configurable effort and speed settings. | 是 | primitive | `rpc` | [`gripper/srv/GetGripperInfo.srv`](idl.md#gripper-srv-getgripperinfo-srv) | `primitive/gripper/info.v1.toml` |
 | `robonix/primitive/gripper/move` | Dispatch an absolute opening-width target in metres; observe state for arrival. | 是 | primitive | `rpc` | [`gripper/srv/Move.srv`](idl.md#gripper-srv-move-srv) | `primitive/gripper/move.v1.toml` |
@@ -124,7 +129,9 @@
 
 | 能力约定 ID | 接口含义 | Pilot 可见 | kind | mode | 载荷（IDL） | 能力约定 TOML |
 |---|---|---|---|---|---|---|
+| `robonix/system/chronos/conversion_models` | Versioned device-to-reference clock models with current domain status and retained coefficient identity for local conversion. | 是 | service | `topic_out` | [`chronos/msg/ClockModelsSnapshot.msg`](idl.md#chronos-msg-clockmodelssnapshot-msg) | `system/chronos/conversion_models.v1.toml` |
 | `robonix/system/chronos/get_wall_time` | Get the current date and time in the Chronos process's local time zone. | 是 | service | `rpc` | [`chronos/srv/GetWallTime.srv`](idl.md#chronos-srv-getwalltime-srv) | `system/chronos/get_wall_time.v1.toml` |
+| `robonix/system/chronos/observe_device_timestamp` | Submit raw device time for host-receive pairing; consumers decide whether to use the resulting model. | 是 | service | `rpc` | [`chronos/srv/ObserveDeviceTimestamp.srv`](idl.md#chronos-srv-observedevicetimestamp-srv) | `system/chronos/observe_device_timestamp.v1.toml` |
 | `robonix/system/chronos/quality` | Clock quality and refresh health; consumers decide whether to use the reported time. | 是 | service | `topic_out` | [`chronos/msg/ClockQualitySnapshot.msg`](idl.md#chronos-msg-clockqualitysnapshot-msg) | `system/chronos/quality.v1.toml` |
 | `robonix/system/chronos/reference_time` | Selected reference time and generation; paused simulation time is not extrapolated. | 是 | service | `topic_out` | [`chronos/msg/ReferenceQuality.msg`](idl.md#chronos-msg-referencequality-msg) | `system/chronos/reference_time.v1.toml` |
 | `robonix/system/executor/cancel_all_plans` | Cancel all currently running executor plans. | 是 | service | `rpc` | [`executor/srv/CancelAll.srv`](idl.md#executor-srv-cancelall-srv) | `system/executor/cancel_all_plans.v1.toml` |
@@ -133,6 +140,22 @@
 | `robonix/system/executor/execute_stream` | Execute one incrementally supplied RTDL plan and stream execution events. | 是 | service | `rpc_bidirectional_stream` | [`executor/srv/ExecuteStream.srv`](idl.md#executor-srv-executestream-srv) | `system/executor/execute_stream.v1.toml` |
 | `robonix/system/executor/get_health` | Return the current health report of the Executor module. | 是 | service | `rpc` | [`module_health/srv/GetModuleHealth.srv`](idl.md#module-health-srv-getmodulehealth-srv) | `system/executor/get_health.toml` |
 | `robonix/system/executor/list_active_plans` | Read the authoritative set of RTDL plans currently owned by Executor without creating a new plan. | 是 | service | `rpc` | [`executor/srv/ListActivePlans.srv`](idl.md#executor-srv-listactiveplans-srv) | `system/executor/list_active_plans.v1.toml` |
+| `robonix/system/keystone/admin_delete_user` | Delete a user account as an administrator. | 否 | service | `rpc` | [`keystone/srv/AdminDeleteUser.srv`](idl.md#keystone-srv-admindeleteuser-srv) | `system/keystone/admin_delete_user.v1.toml` |
+| `robonix/system/keystone/admin_reset_voiceprint` | Remove another user's voiceprint binding as an administrator. | 否 | service | `rpc` | [`keystone/srv/AdminResetVoiceprint.srv`](idl.md#keystone-srv-adminresetvoiceprint-srv) | `system/keystone/admin_reset_voiceprint.v1.toml` |
+| `robonix/system/keystone/admin_update_user` | Update a user's enabled state, roles, and voice policy. | 否 | service | `rpc` | [`keystone/srv/AdminUpdateUser.srv`](idl.md#keystone-srv-adminupdateuser-srv) | `system/keystone/admin_update_user.v1.toml` |
+| `robonix/system/keystone/change_password` | Change the current user's password. | 否 | service | `rpc` | [`keystone/srv/ChangePassword.srv`](idl.md#keystone-srv-changepassword-srv) | `system/keystone/change_password.v1.toml` |
+| `robonix/system/keystone/get_profile` | Resolve the current session to its canonical user profile. | 否 | service | `rpc` | [`keystone/srv/GetProfile.srv`](idl.md#keystone-srv-getprofile-srv) | `system/keystone/get_profile.v1.toml` |
+| `robonix/system/keystone/get_system_config` | Read Keystone account-system configuration. | 否 | service | `rpc` | [`keystone/srv/GetSystemConfig.srv`](idl.md#keystone-srv-getsystemconfig-srv) | `system/keystone/get_system_config.v1.toml` |
+| `robonix/system/keystone/get_voiceprint_preview` | Return the current account's saved voiceprint preview sample. | 否 | service | `rpc` | [`keystone/srv/GetVoiceprintPreview.srv`](idl.md#keystone-srv-getvoiceprintpreview-srv) | `system/keystone/get_voiceprint_preview.v1.toml` |
+| `robonix/system/keystone/list_users` | List user accounts for an authenticated administrator. | 否 | service | `rpc` | [`keystone/srv/ListUsers.srv`](idl.md#keystone-srv-listusers-srv) | `system/keystone/list_users.v1.toml` |
+| `robonix/system/keystone/login` | Authenticate a Robonix account and issue an opaque session. | 否 | service | `rpc` | [`keystone/srv/Login.srv`](idl.md#keystone-srv-login-srv) | `system/keystone/login.v1.toml` |
+| `robonix/system/keystone/logout` | Revoke the current Robonix account session. | 否 | service | `rpc` | [`keystone/srv/Logout.srv`](idl.md#keystone-srv-logout-srv) | `system/keystone/logout.v1.toml` |
+| `robonix/system/keystone/register` | Create a Robonix account when public signup is enabled. | 否 | service | `rpc` | [`keystone/srv/Register.srv`](idl.md#keystone-srv-register-srv) | `system/keystone/register.v1.toml` |
+| `robonix/system/keystone/replace_voiceprint` | Replace the current account's enrolled voiceprint using a new sample. | 否 | service | `rpc` | [`keystone/srv/ReplaceVoiceprint.srv`](idl.md#keystone-srv-replacevoiceprint-srv) | `system/keystone/replace_voiceprint.v1.toml` |
+| `robonix/system/keystone/unbind_voiceprint` | Remove the current account's voiceprint binding. | 否 | service | `rpc` | [`keystone/srv/UnbindVoiceprint.srv`](idl.md#keystone-srv-unbindvoiceprint-srv) | `system/keystone/unbind_voiceprint.v1.toml` |
+| `robonix/system/keystone/update_profile` | Update the current user's editable profile fields. | 否 | service | `rpc` | [`keystone/srv/UpdateProfile.srv`](idl.md#keystone-srv-updateprofile-srv) | `system/keystone/update_profile.v1.toml` |
+| `robonix/system/keystone/update_system_config` | Update Keystone account-system configuration as an administrator. | 否 | service | `rpc` | [`keystone/srv/UpdateSystemConfig.srv`](idl.md#keystone-srv-updatesystemconfig-srv) | `system/keystone/update_system_config.v1.toml` |
+| `robonix/system/keystone/verify_voice` | Verify that a voiceprint match belongs to the current session. | 否 | service | `rpc` | [`keystone/srv/VerifyVoice.srv`](idl.md#keystone-srv-verifyvoice-srv) | `system/keystone/verify_voice.v1.toml` |
 | `robonix/system/liaison/handsfree/events` | Subscribe to events from Liaison's robot-local hands-free voice turns. | 是 | service | `rpc_server_stream` | [`liaison/srv/WatchHandsfreeEvents.srv`](idl.md#liaison-srv-watchhandsfreeevents-srv) | `system/liaison/handsfree/events.v1.toml` |
 | `robonix/system/liaison/handsfree/set_enabled` | Enable or disable Liaison's robot-local wake-word interaction mode. | 是 | service | `rpc` | [`liaison/srv/SetHandsfree.srv`](idl.md#liaison-srv-sethandsfree-srv) | `system/liaison/handsfree/set_enabled.v1.toml` |
 | `robonix/system/liaison/handsfree/status` | Read Liaison's robot-local wake-word interaction state. | 是 | service | `rpc` | [`liaison/srv/GetHandsfreeStatus.srv`](idl.md#liaison-srv-gethandsfreestatus-srv) | `system/liaison/handsfree/status.v1.toml` |
@@ -155,6 +178,8 @@
 | `robonix/system/scene/list_relations` | List scene graph relations, optionally filtered by relation type. | 是 | service | `rpc` | [`semantic_map/srv/ListRelations.srv`](idl.md#semantic-map-srv-listrelations-srv) | `system/scene/list_relations.v1.toml` |
 | `robonix/system/scene/update_object_geometry` | Replace one derived Scene object's metric pose and bounding box in the caller-asserted map epoch; values use metres and radians and remain non-navigation-grade. | 是 | service | `rpc` | [`semantic_map/srv/UpdateObjectGeometry.srv`](idl.md#semantic-map-srv-updateobjectgeometry-srv) | `system/scene/update_object_geometry.v1.toml` |
 | `robonix/system/scene/update_object_label` | Correct one derived Scene object's label in the caller-asserted map epoch. | 是 | service | `rpc` | [`semantic_map/srv/UpdateObjectLabel.srv`](idl.md#semantic-map-srv-updateobjectlabel-srv) | `system/scene/update_object_label.v1.toml` |
+| `robonix/system/sentinel/list_rules` | List the robot-wide Sentinel rules for an authenticated administrator. | 否 | service | `rpc` | [`sentinel/srv/ListRules.srv`](idl.md#sentinel-srv-listrules-srv) | `system/sentinel/list_rules.v1.toml` |
+| `robonix/system/sentinel/replace_rules` | Atomically replace robot-wide Sentinel rules as an authenticated administrator. | 否 | service | `rpc` | [`sentinel/srv/ReplaceRules.srv`](idl.md#sentinel-srv-replacerules-srv) | `system/sentinel/replace_rules.v1.toml` |
 | `robonix/system/soma/description` | Return the robot body description, including URDF and high-level metadata. | 是 | service | `rpc` | [`soma/srv/GetDescription.srv`](idl.md#soma-srv-getdescription-srv) | `system/soma/description.v1.toml` |
 | `robonix/system/soma/footprint` | Return the robot 2D collision footprint in the base frame. | 是 | service | `rpc` | [`soma/srv/GetFootprint.srv`](idl.md#soma-srv-getfootprint-srv) | `system/soma/footprint.v1.toml` |
 | `robonix/system/soma/get_health` | - | 是 | service | `rpc` | [`soma/srv/GetHealth.srv`](idl.md#soma-srv-gethealth-srv) | `system/soma/get_health.v1.toml` |

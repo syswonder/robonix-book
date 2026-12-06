@@ -1,6 +1,6 @@
 # 接入现有 Python 功能
 
-本页只讨论一个具体案例。已有一个 Python 程序，能通过厂商 SDK 控制机械臂关节运动完成一次积木抓取动作，现在要把这项功能接入 Robonix。示例假设目标积木已经完成识别和定位，重点说明机械臂关节控制与任务执行流程如何拆分到原语（Primitive）与技能（Skill）；真实末端夹爪应单独实现 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 能力约定（Contract），不通过 `arm/joint_command` 控制，相机或力传感器也应分别接入对应标准原语。
+本页只讨论一个具体案例。已有一个 Python 程序，能通过厂商 SDK 控制机械臂关节运动完成一次积木抓取动作，现在要把这项功能接入 Robonix。示例假设目标积木已经完成识别和定位，重点说明机械臂关节控制与任务执行流程如何拆分到原语（Primitive）与技能（Skill）；真实末端夹爪应单独实现 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 能力约定（Contract），不通过 `arm/joint_command` 控制，相机或力传感器也应分别接入对应标准原语。示例只迁移机械臂关节运动这一部分，不包含夹爪开合，因此示例技能只报告动作序列是否执行完毕，不能据此声称已夹住积木；关节到位或夹爪 `motion_state=STOPPED` 都不能单独证明夹持成功。
 
 ## 1. 先确定边界
 
@@ -15,11 +15,11 @@
 
 ## 2. 仓库关系
 
-推荐发布为三个独立仓库（若末端夹爪走独立通信总线，再增加一个 `primitive-<vendor>-<model>-gripper-rbnx` 原语仓库）：
+推荐发布为三个独立仓库（若末端夹爪走独立通信总线，再增加一个 `primitive-<vendor>-<model>-gripper-rbnx` 原语仓库；若夹爪经机械臂控制器的同一厂商 SDK 驱动，可放在机械臂原语仓库中，对外仍使用 `robonix/primitive/gripper/*`）：
 
 | 仓库 | 保存的内容 |
 |---|---|
-| `primitive-<vendor>-arm-rbnx` | 机械臂厂商 SDK 适配、关节命令、关节状态、设备关闭与安全限制 |
+| `primitive-<vendor>-arm-rbnx` | 机械臂厂商 SDK 适配、关节命令、关节状态、设备关闭与安全限制；夹爪经同一厂商 SDK 驱动时，其 `robonix/primitive/gripper/*` 实现也放在这里 |
 | `skill-grasp-block-rbnx` | 原抓取算法、任务输入输出，以及对机械臂（及夹爪）原语的调用 |
 | `robot-<vendor>-<model>` | 整机 URDF、Soma、部署清单和本体配置 |
 
@@ -55,7 +55,7 @@ from typing import Protocol
 from existing_project.grasp import (
     load_target_pose,
     plan_grasp_sequence,
-    verify_grasp_result,
+    verify_motion_result,
 )
 
 
@@ -80,11 +80,11 @@ def grasp_block(arm: ArmPort, target: str) -> tuple[bool, str]:
             step.tolerances,
             timeout_sec=step.timeout_sec,
         )
-    success = verify_grasp_result(target, arm.joint_positions())
-    return success, f"target={target}, grasp_confirmed={success}"
+    success = verify_motion_result(target, arm.joint_positions())
+    return success, f"target={target}, motion_completed={success}"
 ```
 
-`load_target_pose`、`plan_grasp_sequence` 和 `verify_grasp_result` 代表原项目中已经验证过的目标读取、接近、抬起与结果确认逻辑；接入时保留这些实现，只把每一步中的机械臂 SDK 调用改成 `ArmPort`（末端夹爪开合在实际项目中同理抽出为基于 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 的端口）。`step.tolerances` 来自本体标定，旋转关节使用弧度，移动关节使用米。原脚本仍可使用一个 SDK 版 `ArmPort` 做回归；Robonix 技能使用下一节的运行时版本。
+`load_target_pose`、`plan_grasp_sequence` 和 `verify_motion_result` 代表原项目中已经验证过的目标读取、接近、抬起与动作结果检查逻辑；`verify_motion_result` 只依据关节位置，只能说明动作序列执行完毕，确认夹住积木还需要夹爪 `state` 中由设备观测给出的 `grasp_state`。接入时保留这些实现，只把每一步中的机械臂 SDK 调用改成 `ArmPort`（末端夹爪开合在实际项目中同理抽出为基于 [`robonix/primitive/gripper/*`](../interface-catalog/primitive/gripper.md) 的端口）。`step.tolerances` 来自本体标定，旋转关节使用弧度，移动关节使用米。原脚本仍可使用一个 SDK 版 `ArmPort` 做回归；Robonix 技能使用下一节的运行时版本。
 
 ## 4. 将厂商 SDK 接入机械臂原语
 
@@ -408,7 +408,7 @@ description: 抓取一个已经识别并定位的积木，并支持状态查询�
 
 - 输入：场景中已经解析完成的目标积木 ID。
 - 依赖：`arm_provider_id` 指向的机械臂必须在线并可接收关节命令。
-- 成功：技能完成抓取，并由原项目的结果确认逻辑验证目标已被夹持。
+- 成功：机械臂按计划完成接近与抬起动作序列。示例不包含夹爪，成功不表示已夹住积木。
 - 取消：技能停止后续动作；机械臂原语负责看门狗、限位和当前硬件运动的安全停止。
 ```
 
