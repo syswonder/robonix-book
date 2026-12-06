@@ -1,6 +1,6 @@
 # 机械臂
 
-机械臂原语用统一的关节名称和单位提供指令、反馈与末端位姿。夹爪若属于机械臂，也作为同一 `JointState` 中的具名关节暴露。
+机械臂原语用统一的关节名称和单位提供指令、反馈与末端位姿。夹爪的控制与状态反馈使用独立的[夹爪](gripper.md)能力约定；需要整机 URDF/TF 显示夹爪开合时，`joint_states` 仍可包含从动的夹爪关节位置。
 
 能力约定 TOML 在 `capabilities/primitive/arm/`。机械臂指令与反馈使用的IDL 文件位于 `capabilities/lib/common_interfaces/`；后向兼容 Driver 使用 `capabilities/lib/lifecycle/srv/Driver.srv`。
 
@@ -19,7 +19,7 @@
 | `robonix/primitive/arm/joint_command` | `topic_in` | [`sensor_msgs/JointState`](../../reference/idl.md#common-interfaces-sensor-msgs-msg-jointstate-msg) | `primitive/arm/joint_command.v1.toml` |
 | `robonix/primitive/arm/joint_states` | `topic_out` | [`sensor_msgs/JointState`](../../reference/idl.md#common-interfaces-sensor-msgs-msg-jointstate-msg) | `primitive/arm/joint_states.v1.toml` |
 
-`end_pose` 与 `pos_command` 都使用不带时间戳和 frame ID 的 `geometry_msgs/Pose`，具体提供方必须在能力文档中声明两者共同使用的机械臂基准坐标系。`pos_command` 表示末端执行器笛卡尔目标位姿，逆运动学或笛卡尔控制由提供方负责；它不携带夹爪开度。夹爪仍作为具名关节通过 `joint_command` 控制。
+`end_pose` 与 `pos_command` 都使用不带时间戳和 frame ID 的 `geometry_msgs/Pose`，具体提供方必须在能力文档中声明两者共同使用的机械臂基准坐标系。`pos_command` 表示末端执行器笛卡尔目标位姿，逆运动学或笛卡尔控制由提供方负责；它不携带夹爪开度，夹爪命令一律走 `robonix/primitive/gripper/*`，不通过 `joint_command` 下发。
 
 `joint_command` 提供方可以只支持 `JointState` 的部分字段，因此同一文档还必须列出支持的 `position`、`velocity`、`effort` 字段；关节指令与反馈使用相同的关节命名和单位。
 
@@ -35,7 +35,7 @@
 `sensor_msgs/JointState` 包含 `header`、`name`、`position`、`velocity` 和 `effort`。其中：
 
 - `header` 包含采样时间和可选的 `frame_id`。
-- `name` 按顺序给出关节名称；机械臂所属夹爪也使用具名关节。
+- `name` 按顺序给出关节名称（在 `joint_states` 中可附带仅用于 TF 的从动夹爪关节）。
 - `position`、`velocity`、`effort` 可以为空；非空数组必须与 `name` 一一对应并保持相同长度。
 
 能力约定允许不同提供方支持 `joint_command` 的不同字段组合。软件包文档应明确可写字段、单位、关节名称和不支持字段的处理方式；这是提供方接入要求，不是 `JointState` 消息在运行时自动协商的能力。
@@ -67,10 +67,10 @@ orientation:
 header:
   stamp: {sec: 0, nanosec: 0}
   frame_id: ""
-name: [joint_1, joint_2, gripper_joint]
-position: [0.0, -0.4, 0.025]
+name: [joint_1, joint_2, joint_3]
+position: [0.0, -0.4, 1.2]
 velocity: []
 effort: []
 ```
 
-当前 Webots Tiago Lite 部署没有机械臂或夹爪 primitive；本页描述的是标准能力约定，不表示示例部署已经注册这些接口。
+当前 Webots Tiago Lite 部署没有机械臂或夹爪原语；本页描述的是标准能力约定，不表示示例部署已经注册这些接口。
