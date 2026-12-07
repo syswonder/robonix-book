@@ -293,7 +293,7 @@ description:
   cannot_do: ["climb stairs", "operate outdoors in rain"]
 ```
 
-Soma 在运行时自动发现并订阅 ROS 2 `chassis/odom`、`arm/joint_states` 和 `gripper/state`：样本年龄不超过 2 秒视为新鲜，夹爪样本年龄从 `GripperState.stamp` 起算，`stamp` 为 `(0, 0)` 时才从 Soma 收到样本的时刻起算；夹爪的 `opening_width_m`、`grasp_state` 与 `motion_state` 直接来自设备上报（无有效读数或取值为 `UNKNOWN` 时标为 `UNAVAILABLE`，样本新鲜但读数越出约定时标为 `INVALID`，样本过期时标为 `STALE`），不需要在 `soma.yaml` 中配置开启位置标定值。若某个提供方尚未发出样本，快照中不会凭空生成对应运行态条目。
+Soma 在运行时自动发现并订阅 ROS 2 `chassis/odom`、`arm/joint_states` 和 `gripper/state`：样本年龄不超过 2 秒视为新鲜，夹爪样本年龄从 `GripperState.stamp` 起算，`stamp` 为 `(0, 0)` 时才从 Soma 收到样本的时刻起算；夹爪的 `opening_width_m`、`grasp_state` 与 `motion_state` 直接来自设备上报（无有效读数或取值为 `UNKNOWN` 时标为 `UNAVAILABLE`，样本新鲜但读数越出约定时标为 `INVALID`，样本过期时有效读数和越界读数标为 `STALE`），不需要在 `soma.yaml` 中配置开启位置标定值。若某个提供方尚未发出样本，快照中不会凭空生成对应运行态条目。
 
 在部署清单中绑定这份文件：
 

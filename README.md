@@ -1,6 +1,6 @@
 # Robonix Book
 
-Robonix Book is the Chinese documentation site for Robonix. The current handbook is built with Docusaurus and aligned with the `dev` revision pinned in `ROBONIX_SOURCE_REVISION`, currently [`df2654eaead8a09a0314559c9acb89d94a2ca421`](https://github.com/syswonder/robonix/tree/df2654eaead8a09a0314559c9acb89d94a2ca421). The archived mdBook source and tooling remain under `archive/mdbook/` for history and URL migration checks; contributors should edit the Markdown files under `docs/`.
+Robonix Book is the Chinese documentation site for Robonix. The current handbook is built with Docusaurus and aligned with the `dev` revision pinned in `ROBONIX_SOURCE_REVISION`, currently [`a9785926ed9d95bca0da2a0213a5048439f301ea`](https://github.com/syswonder/robonix/tree/a9785926ed9d95bca0da2a0213a5048439f301ea). The archived mdBook source and tooling remain under `archive/mdbook/` for history and URL migration checks; contributors should edit the Markdown files under `docs/`.
 
 ## Local preview
 
