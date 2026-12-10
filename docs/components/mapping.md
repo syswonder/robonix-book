@@ -4,283 +4,254 @@ title: 建图与定位服务使用指南
 
 # 建图与定位服务使用指南
 
-本页面向要在一台机器人上建出第一张地图、并让后续任务在这张地图上稳定运行的工程师。阅读前需要机器人已经有可用的雷达或 RGB-D 相机和底盘里程计，并且能用 `rbnx boot` 启动部署。读完本页可以独立完成：选对传感器绑定与引擎、建图并保存、以定位模式启动、在运行中切换地图，以及判断地图未按预期加载时如何定位原因。
+本页面向需要在机器人上建立第一张地图，并在这张地图上执行导航任务的工程师。阅读前，机器人应已接入可用的雷达或 RGB-D 相机和底盘里程计，并能通过 `rbnx boot` 启动部署。读完本页，可以根据传感器选择 RTAB-Map 或 SLAM Toolbox，完成建图与保存，加载地图进行定位，并根据机器人在图上的位置、朝向及实时扫描判断是否可以开始导航。
 
-接口清单与载荷定义在[空间地图接口页](../interface-catalog/service/map.md)，本页不重复。
+接口清单与载荷定义见[空间地图接口页](../interface-catalog/service/map.md)。
 
-本页依据 [`service-map-rbnx`](https://github.com/syswonder/service-map-rbnx) 的 [`898432ef`](https://github.com/syswonder/service-map-rbnx/tree/898432ef) 编写。该仓库独立于 Robonix 主仓库演进，参数模板见 [`config/rtabmap_params.template.yaml`](https://github.com/syswonder/service-map-rbnx/blob/898432ef/config/rtabmap_params.template.yaml)。
+本页依据 [`service-map-rbnx`](https://github.com/syswonder/service-map-rbnx) 的 [`bd90230f`](https://github.com/syswonder/service-map-rbnx/tree/bd90230f8250fb5b211d20d497b915c876546381) 编写。该仓库独立于 Robonix 主仓库演进，部署依赖、配置字段和默认值见该版本的[中文 README](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/README.zh-CN.md)与 [`config.spec`](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/config.spec)。
 
 ## 服务负责什么
 
-建图服务把传感器数据变成两样东西：一张二维占据栅格（occupancy grid），和一个可以反复回到的坐标系。前者交给导航服务规划路径，后者是[场景服务](./scene.md)里所有对象位姿的参照。
+建图服务根据传感器数据生成二维占据栅格，记录哪里有障碍、哪里可通行、哪里还没有观察到，供导航规划路径。重新加载同一张已保存的地图时，服务沿用这张地图的坐标原点和方向。定位时，服务把实时传感器数据与地图对齐，求出机器人在这套坐标中的位置和朝向，也就是它的位姿。场景服务也用这套坐标记录对象位置。[导航服务](./navigation.md) · [场景服务](./scene.md)
 
-它同时负责地图的生命周期：保存、加载、删除，以及向全系统广播“当前是哪张地图、第几代”。场景服务据此判断自己的对象该不该失效。
+## 选择建图算法
 
-**当前的建图与定位按室内场景设计。** 输出是二维占据栅格，`Grid/3D` 取 `false`，位姿配准用 `Reg/Force3DoF` 限制在平面内。输入只接雷达、RGB-D 与底盘里程计，不融合 GNSS。室外开阔环境缺少可回环的结构特征，且地面不满足平面假设，现有参数不适用。
+部署清单里的 `algo` 决定建图引擎。用二维雷达和底盘里程计时，可以按 SLAM Toolbox 的示例接入。用 RGB-D 相机（同时提供彩色图和深度图）或直接用三维点云建图时，可以选 RTAB-Map。
 
-## 三个数据库，必须分清
+| 算法 | 传感器与里程计 | 适用流程 |
+| --- | --- | --- |
+| [`rtabmap`](#rtab-map)（默认） | 二维或三维雷达、RGB-D，可组合使用。支持外部或内部里程计 | 建图、保存数据库、在已保存地图上定位 |
+| [`slam_toolbox`](#slam-toolbox) | 二维 `LaserScan`（也可由三维点云投影）和连续的里程计 TF | 二维建图、未知起点定位、增量建图、检查点恢复、区域重建 |
 
-RTAB-Map 从不直接写入已保存的地图。下面所有规则都源于这一点。
-
-| 数据库 | 路径 | 谁写它 |
-|---|---|---|
-| 已保存地图 | `{MAPPING_MAPS_DIR}/{map_id}/rtabmap.db` | 只有 `save_map` 写一次，此后不可变 |
-| 运行时数据库 | `{MAPPING_RUNTIME_DB_DIR}/…`（默认 `/tmp/robonix-mapping-runtime`） | RTAB-Map 持续写。建图会话拿到一个全新的空库，加载则拿到已保存地图的副本 |
-| 遗留默认库 | `~/.ros/rtabmap.db` | 正常部署里没人写，只作为 `save_map` 的最后兜底 |
-
-一个已保存地图目录里除数据库外还有配套产物：
-
-```text
-maps/lab_3f/rtabmap.db  occupancy.pgm  occupancy.yaml  occupancy.png  cloud.pcd  meta.yaml
-```
+两套示例都用 `demo-map` 保存第一张地图。如果在同一个地图存储目录里试用两种算法，第二张地图要用新 ID，并将后续加载配置改为该 ID。
 
 ## 传感器绑定
 
-`sensor_providers` 是唯一必填项。它把传感器角色映射到 Atlas 上的提供方 ID，写了哪个角色就启用哪个输入。
+`sensor_providers` 把传感器角色映射到 Atlas 上的提供方 ID，例如 `front_lidar`。在 `robonix_manifest.yaml` 里填写这个 ID，服务启动时通过能力约定找到实际的 ROS 话题。
 
-```yaml
-service:
-  mapping:
-    config:
-      sensor_providers:
-        lidar3d: roof_lidar
-        rgb: front_camera
-        depth: front_camera
-        odom: base_chassis
-```
+| 角色 | 输入 |
+| --- | --- |
+| `lidar2d` | 原生二维雷达的 `LaserScan` |
+| `scan_converter` | 单独部署的 `service-pcld2lscan-rbnx` 输出的投影 `LaserScan` |
+| `lidar3d` | 三维雷达的 `PointCloud2` |
+| `rgb`、`depth` | RGB-D 图像，两项同时绑定 |
+| `odom` | 外部底盘里程计 |
+| `imu` | RTAB-Map 使用内部雷达 ICP 里程计时可接入 IMU，由 Madgwick 滤波 |
 
-支持的角色是 `lidar2d`、`lidar3d`、`rgb`、`depth`、`imu`、`odom`。用 RGB-D 时 `rgb` 和 `depth` 必须同时给出。
+`lidar2d` 与 `scan_converter` 二选一。用三维雷达接入 SLAM Toolbox 时，先部署转换服务，再绑定 `scan_converter`。
+
+TF 记录 ROS 坐标系之间的变换。`odom → base_link` 给出底盘的连续运动，`base_link → 传感器坐标系` 给出传感器相对于机身的位置和朝向。地图服务需要在每帧扫描的时间戳上查到这两段变换，才能把扫描放到正确的位置。SLAM Toolbox 和使用外部里程计的 RTAB-Map 都依赖上游发布 `odom → base_link`。RTAB-Map 也可用内部里程计估计运动。
 
 ## 启动配置
 
-| 字段 | 默认值 | 含义 |
-|---|---|---|
-| `algo` | `rtabmap` | 建图引擎。**只用 `rtabmap`**，在跑的机器人部署全是它。`config.spec` 里另外列出的取值没有部署在用，不要选 |
-| `occupancy_sources` | 所有可用输入 | 参与构建二维占据栅格的输入，取 `lidar`、`depth`。它与 `Grid/Sensor`、`Grid/FromDepth` 是两种互斥写法，同时配置会在启动时直接抛 `RuntimeError`，二选一 |
-| `params_file` | 无 | 部署自己拥有的 RTAB-Map 参数 YAML，相对路径从 `robonix_manifest.yaml` 所在目录解析。从上游 `config/rtabmap_params.template.yaml` 复制一份到部署仓库作为起点，上游模板运行时不会被加载 |
-| `rtabmap_params` | 无 | 在 `params_file` 之上的最终覆盖，键用 RTAB-Map 的名字例如 `Grid/FootprintLength`，值必须是标量 |
-| `base_frame` | `base_link` | 机器人本体坐标系，必须与完整 URDF/TF 树以及导航服务用的一致 |
-| `odom_frame` | `odom` | 连续运动坐标系，选定的里程计提供方必须在这个坐标系里发布 |
-| `deskew_lidar` | `false` | 对 `lidar3d` 点云做运动畸变校正，需要逐点时间戳 |
-| `use_sim_time` | `false` | 用 ROS `/clock`。只有当所有传感器、TF 发布者和消费者都用同一个仿真时钟时才打开 |
-| `map_mode` | `mapping` | 启动模式，见下一节 |
-| `map_id` | 无 | 定位模式下要加载的地图标识，定位模式必填 |
-| `webui_port` | `8091` | 建图 Web 界面端口，设为 `0` 或空字符串关闭 |
-| `webui_host` | `127.0.0.1` | Web 界面绑定地址。**该界面没有鉴权**，除非有带认证的部署覆盖层保护，否则保持回环地址 |
+默认坐标系为 `map`、`odom`、`base_link`。`odom_frame` 和 `base_frame` 要与机器人 TF 树及导航配置一致，`map_frame` 保持默认。各节点的 ROS domain、网络和时钟要一致。所有传感器、TF 发布者和消费者都用同一个仿真时钟时，才设置 `use_sim_time: true`。
 
-![建图 Web 界面。显示当前地图、运行模式和会话状态，并提供保存、加载与模式切换。](/img/ui/mapping-webui.webp)
+把选定算法的 `mapping` 条目加入现有部署清单，将示例中的提供方 ID 换成实际值。x86_64 Docker 使用默认清单。Jetson Docker 和原生部署在与 `url` 同级的位置用 `manifest` 指定清单，分别填 `package_manifest.jetson-docker.yaml` 和 `package_manifest.jetson-native.yaml`。
+
+Jetson 原生部署的依赖装在机器人主机上。构建前在终端执行 `source /opt/ros/humble/setup.bash`，并确认已安装以下软件包。
+
+- **两种算法都需要** `ros-humble-rtabmap-ros` 和 `ros-humble-imu-filter-madgwick`。原生构建脚本会检查这两个包，即使部署选择了 SLAM Toolbox。
+- **使用 SLAM Toolbox 时**，还需安装 `slam_toolbox` **2.6.10**。位姿图工具的构建精确检查这个版本。编译需要 CMake 3.16 或更高版本、C++ 编译器（`build-essential`）、`ros-humble-ament-cmake`、`libeigen3-dev`、`libtbb-dev`，以及 Boost 的 `libboost-serialization-dev`、`libboost-filesystem-dev`、`libboost-system-dev` 和 `libboost-thread-dev`。在 Jetson 上用实际运行的 SLAM Toolbox 和同一套 Boost 库构建。
+- **启用 AMCL 或 Beluga 时**，还需安装 `ros-humble-nav2-map-server` 和 `ros-humble-nav2-lifecycle-manager`，并按所选定位器安装 `ros-humble-nav2-amcl` 或 `beluga_amcl`。
+
+在机器人部署目录执行以下命令。
+
+```bash
+rbnx build -f robonix_manifest.yaml
+rbnx boot -f robonix_manifest.yaml
+```
+
+`map_mode`、`map_id` 和 `mapping_base_map_id` 决定地图服务启动时的行为。Robonix 已在运行时，修改这些字段后需要重启部署。如果当前有要保留的建图进度，先保存地图。然后在部署目录执行 `rbnx shutdown -f robonix_manifest.yaml`，等部署停止后，再用 `rbnx boot -f robonix_manifest.yaml` 启动。
+
+地图 Web 界面默认监听 `http://127.0.0.1:8091`。从远程工作站操作时，可以先建立 SSH 转发，再访问同一地址。示例中的 `ROBOT_USER` 和 `ROBOT_HOST` 分别替换为 SSH 用户名和机器人地址。界面没有内置鉴权，远程访问时保留回环监听或使用带认证的代理。设置 `webui_port: 0` 可关闭 HTTP 界面和 API。
+
+```bash
+ssh -N -L 8091:127.0.0.1:8091 ROBOT_USER@ROBOT_HOST
+```
+
+地图储存在服务启动环境的 `MAPPING_MAPS_DIR`，SLAM Toolbox 检查点储存在 `MAPPING_CHECKPOINT_DIR`。Docker 默认使用 `/mapping/maps` 和 `/mapping/slam-checkpoints`，启动器会挂载显式指定的目录。原生部署默认使用包目录下的 `maps`，检查点默认在地图目录旁的 `slam-checkpoints`。清理部署缓存前，将地图目录和检查点备份到持久化位置。
+
+首次走图和验证导航时，使用清空的测试区域和低速设置，确保操作员能立即急停。
+
+## RTAB-Map
+
+### 配置输入和二维栅格
+
+下面的最小配置使用三维雷达和底盘里程计。用二维雷达或 RGB-D 相机时，按示例后的说明调整传感器绑定。
+
+```yaml
+service:
+  - name: mapping
+    url: https://github.com/syswonder/service-map-rbnx
+    config:
+      algo: rtabmap
+      sensor_providers:
+        lidar3d: roof_lidar
+        odom: base_chassis
+      occupancy_sources: [lidar]
+```
+
+- 二维雷达使用 `lidar2d` 或 `scan_converter`。RGB-D 同时绑定 `rgb`、`depth`，可用 `occupancy_sources: [depth]`，也可在雷达可用时用 `[lidar, depth]`。省略该字段时，栅格默认使用所有已解析的雷达和 RGB-D 输入。
+- `occupancy_sources` 与参数文件或内联参数中的 `Grid/Sensor`、`Grid/FromDepth` 互斥。用其中一种方式指定栅格输入。
+
+### 建图、保存与定位
+
+1. 以 `map_mode: mapping`（默认）启动。服务创建一个空的运行数据库。低速走过需要建图的区域，最后回到已走过的位置。算法认出同一处地方时，可以用这次闭环修正一路积累的误差。观察地图中同一面墙是否重合。
+2. 在 Web 界面点击 `Save`，用新 ID 保存，例如 `demo-map`。运行库默认在 `/tmp/robonix-mapping-runtime`，正式地图数据库位于 `<maps>/<map_id>/rtabmap.db`。
+3. 加载 `demo-map` 并进入定位模式。根据是否要把它设为启动时加载的地图，选择以下操作。
+   - **启动时加载。** 在服务的 `config` 下设置 `map_mode: localization` 和 `map_id: demo-map`，保存清单后重启 Robonix。服务启动时会加载这张地图。
+   - **运行中加载。** 在 Web 界面打开 `Maps`，在 `demo-map` 条目上点击 `Load`。服务立即开始加载并切到定位模式，无需重启 Robonix。
+4. 地图上显示的位置有偏差时，点击 `Pose`，在机器人实际位置按下并朝机头方向拖动。ROS 客户端可发布 `/initialpose`。确认位姿持续更新，实时传感器数据与地图对齐，再启动导航。
+
+加载时，RTAB-Map 将已保存的数据库复制到运行目录，并用副本定位。Web 界面顶部的 `Mapping` 和 `Localization` 用于切换当前会话的模式，也无需重启。要换一张已保存的地图，请从 `Maps` 加载。从定位切回建图时，旧图可能暂时从实时占据栅格中消失，直到新旧轨迹通过闭环重新连接。需要恢复到已保存版本时重新加载，建立新图时以建图模式重启。加载、重置或重启前先保存有用进度，重置会重新建立地图坐标原点。
+
+### 调整 RTAB-Map 参数
+
+需要定制参数时，将模板复制到机器人部署目录下的 `config/rtabmap_params.yaml`，并在服务的 `config` 中添加 `params_file: config/rtabmap_params.yaml`。再用 `rtabmap_params` 覆盖少数与当前机器人有关的值，例如滤除机身回波所用的 `Grid/FootprintLength` 和 `Grid/FootprintWidth`。[RTAB-Map 参数模板](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/config/rtabmap_params.template.yaml)
+
+- 用 `Grid/RangeMin` 和 `Grid/RangeMax` 设置参与建图的传感器距离范围，用 `Grid/CellSize` 设置栅格分辨率。
+- `Grid/RayTracing` 决定是否沿激光束更新空闲栅格。设为 `true` 时，RTAB-Map 可以把雷达与回波之间经过的格子标为空闲。例如箱子移走后，雷达扫到后面的墙，地图就可以清除箱子原来留下的障碍记录。设为 `false` 时会关闭这种更新方式，仍可利用地面回波等观测标记空地。
+
+  取值要看实际送入 RTAB-Map 的扫描。开启后，如果旧障碍能清掉、仍在现场的障碍能保留，可以用 `true`。如果稀疏的扫描被画成一条条放射状的空地，或激光从障碍下方穿过时把障碍误清，可以用 `false` 对比，检查剩余观测能否提供足够的空闲区域。
+
+  | 部署与雷达 | 示例取值 | 取值依据 |
+  | --- | --- | --- |
+  | Webots TIAGo，模拟 Hokuyo 二维雷达 | `true` | 一帧扫描覆盖连续的一段角度，可沿激光束更新障碍移走后露出的空地。[Webots 建图参数](https://github.com/syswonder/robonix/blob/a9785926ed9d95bca0da2a0213a5048439f301ea/examples/webots/config/rtabmap_params.yaml) |
+  | Lite3，Livox MID-360 三维雷达 | `true` | 该部署用 MID-360 点云生成二维占据栅格，并开启射线追踪更新空闲区域。更换输入或点云处理方式后重新验证。[Lite3 建图参数](https://github.com/syswonder/robot-deep_robotics-lite3/blob/main/config/rtabmap_params.yaml) |
+  | Go2，Unitree UniLiDAR 三维雷达 | `false` | 每批点云覆盖的方向少且不固定，逐批做射线追踪容易画出放射状的空地。该配置可用地面回波标记已观测到的空闲区域。[Go2 建图参数](https://github.com/syswonder/robot-unitree-go2/blob/main/config/rtabmap_params.yaml) |
+
+  换雷达或调整点云处理后，用同一条短路线分别测试两个取值。先移走一个已入图的障碍，检查旧记录能否清除。再观察一个激光能从下方穿过、底盘仍需避让的障碍，检查它是否被误清。对比两次的占据栅格，再决定取值。
+
+- 带逐点时间的三维点云可开启 `deskew_lidar` 补偿扫描期间的运动，使用外部里程计时依赖 odom TF。旋转时出现匹配问题，先排查 TF，再按实测调整 `Icp/MaxCorrespondenceDistance` 等门限。
+- 参数文件路径相对于部署清单解析，内联的 `rtabmap_params` 最后生效。服务会将 `Grid/CellSize` 一类含斜杠的参数转成字符串，`publish_null_when_lost` 等原生 ROS 参数遵循各自的类型。让服务按运行模式设置 `Mem/IncrementalMemory` 和 `Mem/InitWMWithAllNodes`。
 
 ### 分离定位与导航里程计
 
-有些机器人用于建图的高精度里程计延迟太高，直接给导航用会导致控制震荡。这时打开 `navigation_odom_bridge`：RTAB-Map 内部里程计变成只发消息的私有轨迹，另有一座桥用底盘位姿发布 map 到导航 odom 的变换。
+需要内部 ICP 里程计做建图定位，同时用低延迟底盘里程计做导航时，设置 `navigation_odom_bridge: true`。将 RTAB-Map 的 `odom_frame` 设为私有坐标系（如 `odom_icp`），`navigation_odom_topic` 和 `navigation_odom_frame` 分别指向底盘话题和坐标系（如 `/odom` 和 `odom`）。这两个 odom frame 必须不同，配置中省略 `sensor_providers.odom`。底盘发布 `odom → base_link`，地图服务通过时间对齐的轨迹计算 `map → odom`。
 
-```yaml
-config:
-  odom_frame: odom_icp             # RTAB-Map 私有轨迹改名，不能再叫 odom
-  navigation_odom_bridge: true
-  navigation_odom_topic: /odom
-  navigation_odom_frame: odom      # 底盘里程计拥有的坐标系，必须与上面不同
-```
+## SLAM Toolbox
 
-默认关闭，保持原有 TF 行为。
-
-## RTAB-Map 参数系统
-
-这是建图服务配置里真正花时间的地方。下面讲 RTAB-Map 自己的参数体系，以及现有机器人部署从中总结出来的经验。
-
-### 两类参数，两套规则
-
-RTAB-Map 的 ROS 包装层里有两类参数，行为不同，混淆它们会让节点起不来：
-
-- <strong>斜杠命名的 RTAB-Map 参数</strong>，例如 `Grid/CellSize`、`Reg/Strategy`。包装层把它们统一声明为<strong>字符串</strong>。
-- **原生 ROS 参数**，例如 `deskewing`、`publish_null_when_lost`。它们有各自的声明类型，必须保持布尔或数值。
-
-服务已经按这个区分处理：`params_file` 与 `rtabmap_params` 里斜杠命名的键会被转成字符串，其余保持原类型。这条规则的存在是因为曾经全部字符串化，导致一个声明为布尔的原生参数被换成字符串，节点直接拒绝启动。
-
-### 两层覆盖
-
-`params_file` 是部署自有的完整参数文件，`rtabmap_params` 是在它之上的最终覆盖。后者适合放几条与机器人硬件强相关、且希望在清单里一眼看见的值：
-
-```yaml
-config:
-  params_file: config/rtabmap_params.yaml
-  rtabmap_params:
-    Grid/FootprintLength: 0.84
-    Grid/FootprintWidth: 0.60
-```
-
-### 实际需要调的几组
-
-**`Grid/*`：占据栅格的生成方式。** 这一组直接决定导航看到的那张图。
-
-| 参数 | 现有部署的取值 | 说明 |
-|---|---|---|
-| `Grid/CellSize` | `0.05` | 栅格分辨率，与 Nav2 代价地图的 `resolution` 保持一致 |
-| `Grid/RangeMax` | `6.0` | 参与建栅格的最大距离。给得比雷达量程小是有意的，远处回波角分辨率差，写进栅格会让边界模糊 |
-| `Grid/RangeMin` | `0.25`（Lite3） | 近场截止。四足机器人靠它同时挡掉行走时的腿部回波 |
-| `Grid/RayTracing` | `true` | 用射线清空走过的自由空间，否则地图上全是没被清掉的旧障碍 |
-| `Grid/3D` | `false` | 二维导航用二维栅格 |
-| `Grid/MaxObstacleHeight` | `1.0` 到 `1.5` | 高于此高度的回波不算障碍。按机器人真实高度定 |
-| `Grid/MaxGroundHeight` | `0.1` | 低于此高度算地面 |
-| `Grid/FootprintLength` / `Width` | 直接写在参数文件里 | 写进栅格之前先去掉机身自身的回波。Lite3 在 `config/rtabmap_params.yaml` 里填 `0.68 × 0.46`，比 `soma.yaml` 声明的 `0.610 × 0.370` 大一圈，留给步态摆动。这两个值不会自动同步，改机身尺寸时要一起改 |
-| `Grid/Sensor` / `Grid/FromDepth` | Lite3 设 `0` / `false` | 只用雷达建栅格。RGB-D 仍供 RTAB-Map 和场景服务使用，但不会把同一堵墙用受外参误差影响的方式再写一遍 |
-
-**`Reg/*` 与 `Optimizer/*`：位姿配准。** `Reg/Strategy: 1` 选 ICP，`Reg/Force3DoF: true` 把配准限制在平面内。后者在四足机器人上是必需的：不加的话步态带来的横滚和俯仰会让地图产生形变。
-
-**`Icp/*`：匹配阈值。** `Icp/MaxCorrespondenceDistance`、`Icp/MaxTranslation`、`Icp/MaxRotation` 三者共同决定一次匹配能接受多大的偏差。**调得太紧的表现不是报错，而是静默放弃修正**：Benben 的注释记录了这个现象：二维激光特征少，阈值过紧导致定位匹配不上，给了 initialpose 之后修正量恒为 0，旋转持续漂移。
-
-**`Vis/*`：视觉特征阈值。** `Vis/MinInliers` 默认 20，两台用二维激光的机器人都放宽到 12，理由同样是特征少。
-
-**`RGBD/*`：更新频率与回环。** `RGBD/LinearUpdate` 和 `RGBD/AngularUpdate` 决定移动多少才生成新节点（现有取值 `0.05` 到 `0.1`）。`RGBD/ProximityBySpace` 打开空间邻近检测。`RGBD/ProximityPathMaxNeighbors` 是每条路径上参与比对的邻居节点数上限，上游默认 `0` 表示关闭这种一对多的邻近检测；Lite3 设成 `1`，在保留走廊回环的同时减少平行墙造成的错误连接。
-
-**`Rtabmap/DetectionRate`** 是每秒处理几帧。Lite3 取 `1.0` 并写明了依据：手动建图推荐速度 0.10 到 0.15 m/s，1 Hz 意味着每次更新间隔 10 到 15 厘米，同时给 Jetson 留下足够算力做 RGB-D 与点云同步和 ICP 里程计。该参数应当从建图时的移动速度倒推。
-
-### 三条踩过的坑
-
-
-
-**`RGBD/MaxOdomCacheSize: 0`。** 默认值大于 0 时，定位的回环修正要等第二次确认匹配才生效。机器人静止时这次确认永远不会来，于是 map 到 odom 的修正一直挂起，`/map` 显示的是一个局部窗口而不是加载进来的整张图。
-
-**`Mem/InitWMWithAllNodes: true`。** 不设它的话，运行时加载地图后工作内存不会载入全部已保存节点，`/map` 只从实时传感器数据重建，表现为大约 6 米的局部窗口。对全新的临时建图库没有影响。
-
-**`RGBD/ProximityGlobalScanMap` 必须保持 `false`。** 设为 `true` 会触发 RTAB-Map 0.22 的断言崩溃（`Rtabmap.cpp:2953`，`Pose of N not found in global scan poses`），定位和建图的邻近检测直接中止。
-
-### 一个不要覆盖的参数
-
-`Mem/IncrementalMemory` 由服务按模式接管：建图时为真，定位时为假。**不要在共享参数文件里覆盖它**，否则模式切换的语义会被破坏。
-
-## 两种启动模式
-
-`map_mode` 只有两种有意义的组合。
-
-建新图是默认形态，两个键都不写就是它：
+### 配置二维扫描与里程计
 
 ```yaml
 service:
-  mapping:
-    config: {}
-```
-
-以定位模式起来，是跑任务时用的稳定坐标系形态：
-
-```yaml
-service:
-  mapping:
+  - name: mapping
+    url: https://github.com/syswonder/service-map-rbnx
     config:
-      map_mode: localization
-      map_id: lab_3f
+      algo: slam_toolbox
+      sensor_providers:
+        lidar2d: front_lidar
+        odom: base_chassis
+      localizer: amcl
+      map_mode: mapping
 ```
 
-`mapping` 模式<strong>总是打开一个全新的空运行时库</strong>。同时写了 `map_id` 也会被忽略：它指向的是一个已保存产物，不是一个正在运行的会话。<strong>没有“启动后继续扩展地图 X”这种配置。</strong>
+示例设置 `localizer: amcl`，用于加载地图后从未知起点定位。部署环境需要 Nav2 map server 和 `nav2_amcl`。装有 `beluga_amcl` 的部署也可设置 `localizer: beluga`。取默认值 `none` 时，需要给出接近实际位置和朝向的位姿初值。
 
-`localization` 模式必须给 `map_id`，地图不存在就启动失败。这是有意的约束，避免在用户以为正在定位时，服务从开机位姿重新建图。它把已保存的数据库复制一份并在副本上定位，因此**地图坐标系跨重启稳定**，场景服务才能为同一个 ID 恢复语义状态。
+### 从零建图
 
-## 运行时操作
+1. 要在启动时从空图开始，在部署清单中设置 `map_mode: mapping` 并省略 `mapping_base_map_id`，然后启动 Robonix。如果部署已经在运行，可以重启以应用清单，或直接在 Web 界面点击 `New mapping session`。后者无需重启，会替换当前的实时地图。
+2. 遥控机器人或用已部署的探索能力低速走图。回到已走过的区域时，检查实时扫描能否与图上的墙体对齐。
+3. 在 Web 界面点击 `Save`，用新 ID 保存，例如 `demo-map`。保存后可以在 `Maps` 中找到这张地图。
 
-| 操作 | 改数据库 | 改模式 | 改坐标系 |
-|---|---|---|---|
-| `save_map(map_id)` | 否，把当前活动库快照成一张新的已保存地图 | 否 | 否 |
-| `load_map(map_id)` | 是，复制已保存地图并切到副本上 | 是，切到定位 | 是，切到该地图的坐标系 |
-| `switch_mode(mode)` | 否 | 是 | 否 |
-| `reset_map` | 否，只清工作内存，文件还在 | 回到建图 | **是**，原点变成机器人当前位姿 |
-| `pose_estimate(x, y, θ)` | 否 | 否 | 否 |
-| `delete_map(map_id)` | 从磁盘删除一张已保存地图 | 否 | 否 |
+### 在已保存地图上定位
 
-现场需要记住的四条：
+**启动时加载。** 在部署条目的 `config` 下设置以下字段。保存清单后重启 Robonix，地图服务会在启动时加载 `demo-map` 并开始定位。
 
-- **`save_map` 只发布一次。** 用已存在的 `map_id` 保存会被拒绝，修正后的地图存成新 ID。
-- **`load_map` 一定进入定位模式。** 传 `mapping` 参数会被接受并强制改写，因为 RTAB-Map 只有在以定位模式打开数据库时才会恢复已保存的占据栅格。
-- **`reset_map` 会让坐标失效。** 重建出来的地图不和旧的共享坐标系，之前记录的位置全部作废。生命周期广播会提升 generation 来说明这一点。
-- **加载会替换当前会话。** 上次保存之后建的部分全部丢失，先保存再加载。
+```yaml
+map_mode: localization
+map_id: demo-map
+```
 
-## 常用流程
+**运行中加载。** 在 Web 界面打开 `Maps`，在 `demo-map` 条目上点击 `Load`。服务随即开始加载和定位，无需重启 Robonix。
 
-1. **建第一张图**：不写 `map_id` 和 `map_mode` 启动，把空间走一遍，`save_map("lab_3f")`。
-2. <strong>再建一张图</strong>：重启服务，然后走图并存成新 ID。<strong>不要</strong>先加载一张已有地图。
-3. **在已保存地图上执行任务**：用 `map_mode: localization` 加 `map_id` 启动，或者对运行中的服务调 `load_map(id)`。
-4. **修正一张已保存地图**：重新建一个会话并存成新 ID。已发布的地图是不可变的。
+1. 把机器人停在指定地图已覆盖、结构容易辨认的位置。启用 AMCL 或 Beluga 且未给出位姿初值时，服务先用当前扫描在这张地图内搜索。
+2. 明确的匹配可自动进入验证。有歧义时，界面最多显示五个编号候选，服务也会尝试用粒子滤波器逐步缩小搜索范围。核对位置和朝向后再选。如果所有候选都不匹配，可以点击 `Pose` 手动指定机器人的位置和朝向。也可以将机器人移到地图已覆盖、结构更容易辨认的位置，停稳后点击 `Relocalize`。新一轮定位会使旧候选失效。
+3. 等 Web 界面显示 `Localization ready`。确认红色标记的位置和朝向与实际机器人一致，实时激光点也落在图上的墙体附近，再启动导航。
 
-## 运行中切换模式，以及“地图不见了”
+在已保存的地图上定位时，如果实时扫描持续对不上地图，或服务长时间收不到新扫描，当前位姿可能失效，服务会尝试重新定位。机器人被搬动后也可点 `Relocalize`，等位姿重新有效后再继续任务。
 
-配置里的 `map_mode` 只是启动默认值。`switch_mode` 能在不动数据库和坐标系的前提下翻转运行中的 RTAB-Map。
+### 调整 SLAM Toolbox 参数
 
-**优先重启，不要在运行时切换。** 从定位切回建图是危险方向，而且切过去之后加载的那张地图通常会从实时视图里消失。Web 界面在定位状态下会一直显示警告，并在这次切换前要求确认。要建新图，请用 `map_mode: mapping` 重启服务。
+`slam_toolbox_params` 可覆盖以下默认值，键须在表中，值须为正数。
 
-地图消失时没有任何东西被删除。它变成了一个图的连通分量，而当前发布的地图不是从这个分量组装的。RTAB-Map 0.23.x 里分四步发生：
+| 参数 | 默认值 | 用途 |
+| --- | ---: | --- |
+| `min_travel_m` | 0.1 | 新增图节点所需的移动距离（米） |
+| `min_heading_rad` | 0.1 | 新增图节点所需的转动角度（弧度） |
+| `scan_buffer` | 30 | 用于匹配的近期扫描数量（整数） |
+| `loop_search_m` | 2.5 | 闭环搜索半径（米） |
 
-1. 进入定位会调用 `Memory::incrementMapId()`，开启新的会话 ID 并清空短期记忆。每次加载都会这样，因为加载总是进入定位。
-2. 定位期间每个新节点都被丢弃而不是保留，会话 ID 保持不变。
-3. 切回建图只是把 `Mem/IncrementalMemory` 翻成真。`Memory::addSignatureToStm` <strong>只在会话 ID 相同时</strong>才把新节点连到上一个节点，所以切换后建的第一个节点没有回到旧地图的里程计连接。图从此有两个互不相连的分量。
-4. 发布的地图来自 `Rtabmap::optimizeCurrentMap`，它优化的是当前节点所在的连通分量。旧地图在另一个分量里，因此不在 `/map` 中。
+服务会检查扫描对应的 TF、倾斜与运动异常。可选 `scan_height_guard_enabled: true` 会拒收相对首帧高度变化超过 4 cm 的扫描。正常移动的机身若需要升降，可保留默认关闭。倾角检测需要 TF 中的完整姿态。
 
-当 RTAB-Map 在两个会话之间检测到一次回环时地图会回来：那条连接把两个分量合并。所以这次切换只在重定位确实能成功的场合才安全。磁盘上的数据库两种情况下都不受影响。
+### 从已有地图继续建图
+
+服务已经运行时，在 Web 界面打开 `Maps`，在要续建的地图条目上点击 `Continue mapping`，无需重启 Robonix。
+
+要在启动时续建，在部署条目的 `config` 下设置以下字段，保存清单后重启 Robonix。建图模式下只设置 `map_id` 会启动空会话。
+
+```yaml
+map_mode: mapping
+mapping_base_map_id: demo-map
+```
+
+服务先验证机器人在基础图中的位姿，再交给建图引擎。定位成功后补扫新增区域，另存为 `demo-map-v2`。从建图切到定位时，服务会保留包含新增观测的当前图快照供定位和恢复建图使用。仍需通过 `Save` 生成可在部署配置中引用的正式地图。
+
+### 从检查点恢复
+
+检查点保存建图过程中的位姿图。例如建图途中发现地图已经变形，可以恢复到变形前的检查点再继续建图。在 `Checkpoints` 查看已有记录，进入复杂路段前可点 `Save checkpoint now` 手动保存一份。
+
+默认每新增 20 平方米已知区域就触发一次检查点（`checkpoint_area_m2`），相邻两次自动保存至少间隔 15 秒（`checkpoint_min_interval_s`）。在已知区域内巡检时，最长间隔默认是 60 秒（`checkpoint_max_interval_s`）。每个会话保留最近 20 份完整快照（`checkpoint_keep`），历史会话需要单独清理。
+
+1. 在 `Checkpoints` 选择会话和版本，找不到旧会话时切换至 `All history`，核对地图和缩略图。
+2. 点击 `Restore`。服务校验快照并试加载。打开恢复预览后，将机器人放在该快照已覆盖的已知自由区域，保持静止并确认位置。确认后才启动定位。
+3. 完成候选确认和实时扫描验证，再补扫并用新 ID 保存。若建图进入 `suspect` 并停止，先检查里程计、扫描对齐和图变形，再选择此前可信的检查点。
+
+### 重建发生变化的区域
+
+区域重建会移除与选区相交的历史激光观测，再通过补扫重建局部地图。移动家具或改变隔断后，可以用它更新原生图。
+
+1. 在 `Maps` 选择没有活动栅格编辑的 SLAM Toolbox 地图，打开 `Local rebuild`。
+2. 框选矩形或闭合多边形，点 `Prepare local rebuild`，检查清理后的工作预览。与选区相交的射线也可能带走选区外的一部分观测。
+3. 将机器人放到选区外且预览中仍保留的已知自由区域，确认位置，点击 `Localize and start rebuilding`。完成初始定位后进入选区补扫。
+4. 另存新 ID，重新加载并验证定位。保存若提示图连通性检查失败，补扫连接区域后重试。服务重启或地图上下文变化后，重新准备选区。
+
+### 编辑导航栅格
+
+在 `Maps → Edit grid` 修改障碍、自由或未知单元并保存栅格版本。栅格编辑保留地图几何和原生位姿图。SLAM Toolbox 在已保存地图定位时，通过地图能力发布有效编辑栅格（当前话题为 `/robonix/map/navigation_grid`）。导航和场景应通过能力解析该话题，显式订阅 `/map` 的 Nav2 静态层等配置需同步更新。建图使用实时栅格。RTAB-Map 的编辑结果可用于导出。
+
+正在执行的初始化使用开始时的栅格版本，更新后可重新加载或定位。备份地图时一并保留 `.grid-edits`。版本操作见 [栅格编辑参考](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/docs/grid-editor.md)。
+
+## 地图文件与运行时操作
+
+每份正式地图保存在 `<maps>/<map_id>/`，包括 `meta.yaml`、`occupancy.pgm`、`occupancy.yaml`、`occupancy.png` 和算法专用文件。RTAB-Map 使用 `rtabmap.db`，SLAM Toolbox 使用 `posegraph.posegraph` 和 `posegraph.data`。加载要求算法匹配且专用文件齐全。保存使用新地图 ID，已有 ID 会被拒绝。
+
+程序可通过 Atlas 调用 `save_map`、`list_maps`、`load_map`、`pose_estimate` 和 `switch_mode` 等能力。检查响应的 `ok` 和 `detail`，涉及异步定位时还应等待位姿就绪。SLAM Toolbox 的 `get_pose_candidates` 返回当前定位的缓存候选，使用前核对 `map_id` 和 `generation`。空列表可出现在搜索、验证或完成阶段。续建、检查点和区域重建另有 Web API。持久化地图坐标的消费者应跟踪地图生命周期的身份和 `generation`，在加载、重置或新会话后检查旧坐标是否仍适用。接口见 [空间地图](../interface-catalog/service/map.md)和 [地图服务能力说明](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/CAPABILITY.md)。
 
 ## 接入新传感器后的验证顺序
 
-### 1. 先验证里程计和 TF
-
-启动底盘原语后，先不启动自主探索。确认 Atlas 能找到里程计能力，再检查 ROS 2 数据。以下示例使用 `/odom`；如果 Atlas 显示的实际话题不同，将命令中的话题替换为该值。
+先检查 Atlas 绑定，再检查里程计、传感器频率和 TF。以下使用常见话题和坐标系，运行前换成部署中的实际值。
 
 ```bash
-rbnx caps -v | rg -A 12 -B 2 'base_chassis|robonix/primitive/chassis/odom'
-ros2 topic info /odom --verbose
-ros2 topic hz /odom
-ros2 run tf2_ros tf2_echo odom base_link
-```
-
-机器人静止时位姿不应连续跳变；缓慢直行时平移方向应与实际运动一致；原地旋转时 yaw 方向应正确，位置不应产生大幅圆周运动。任一项失败时，先修正轮径、轮距、坐标系、时间戳或 TF 唯一性，不要用 RTAB-Map 参数掩盖底盘里程计错误。
-
-### 2. 检查传感器坐标和时间
-
-```bash
-ros2 run tf2_ros tf2_echo base_link front_lidar_link
-ros2 run tf2_ros tf2_echo base_link camera_color_optical_frame
-ros2 topic hz /scan
-ros2 topic hz /camera/color/image_raw
-ros2 topic hz /camera/aligned_depth_to_color/image_raw
-```
-
-框架名和话题名必须替换为当前部署的实际值。转动机器人时如果墙面立即形成扇形、斜墙或多重边界，优先检查里程计旋转量、传感器外参和时间同步。
-
-### 3. 启动 Mapping 并检查唯一发布方
-
-```bash
-ros2 run tf2_ros tf2_echo map odom
-ros2 topic hz /map
-ros2 node info /rtabmap
+rbnx caps -v
 rbnx logs -t mapping -l info
+ros2 topic hz /scan
+ros2 run tf2_ros tf2_echo odom base_link
+ros2 run tf2_ros tf2_echo base_link front_lidar_link
+ros2 run tf2_ros tf2_echo map odom
 ```
 
-外部里程计模式下，`/rtabmap` 不直接订阅 `/odom` 是预期行为：它从 TF 查询 `odom → base_link`。检查 TF 树时应只有一个 `odom → base_link` 发布方和一个 `map → odom` 发布方。
-
-### 4. 再做建图调参
-
-使用一段包含慢速直行、原地旋转和回到已知区域的固定路线。每次只改一组参数，并比较墙体重影、闭环后全图变形、障碍保留情况和处理频率。
-
-- 地图细节不足时，先检查 `Grid/CellSize` 和输入分辨率。
-- 节点过稀时，逐步降低 `RGBD/LinearUpdate` 和 `RGBD/AngularUpdate`；节点过密导致计算堆积时则提高。
-- 处理跟不上输入时，降低 `Rtabmap/DetectionRate`，不要仅增大队列。
-- 旋转时配准失败时，先检查 TF/时间/里程计，再调整 ICP 门限。
-- `Grid/RayTracing` 取值取决于雷达输出的形态。Webots 与 Lite3 都设 `true`，靠射线清出走过的自由空间，否则地图上会留下没被清掉的旧障碍。Go2 设 `false`，因为它的 UniLiDAR 发的是稀疏非重复的点包而不是完整平面扫描，逐包做射线追踪会在回波之间拉出放射状的假自由空间，而地面回波本身已经提供了可通行区域。换雷达时这一项要重新判断，并用“障碍移走”和“雷达从障碍下方穿过”两类场景验证。
-
-地图稳定后再运行 Explore、保存空间地图、标注房间并测试导航。保存、加载和位姿重定位接口见[空间地图](../interface-catalog/service/map.md)。
+1. 静止时检查位姿是否跳变，缓慢直行和原地旋转时检查平移与偏航是否符合实际运动。分别确认 `odom → base_link` 和 `map → odom` 各有一个发布方。
+2. 若转弯时墙面出现扇形、重影或错位，先查传感器外参、扫描时间戳、里程计和时钟，再调整算法参数。
+3. 用包含直行、旋转、闭环的固定路线对比结果。RTAB-Map 可检查 `Grid/CellSize`、`RGBD/LinearUpdate`、`RGBD/AngularUpdate` 和 `Rtabmap/DetectionRate`。SLAM Toolbox 可检查扫描门控、运动阈值和闭环搜索半径。
+4. 保存并重新加载地图。确认位姿有效、实时扫描与地图对齐，再检查导航是否订阅了正确的栅格，最后测试目标点。[导航使用指南](./navigation.md)
 
 ## 定位常见问题
 
-**定位模式启动失败。** 这是设计行为：`map_id` 指向的地图不存在时服务拒绝启动，而不是从开机位姿开始建图。先确认地图目录存在且包含 `rtabmap.db`。
-
-**加载后机器人在地图上的位置不对。** 用 `pose_estimate` 给一个初值。它不改数据库也不改模式。
-
-**建的图漂移或者尺度不对。** 先确认 `base_frame` 和 `odom_frame` 与 URDF/TF 树一致，再确认里程计提供方确实在声明的坐标系里发布。这两项不一致时地图看起来仍然像地图，但所有坐标都是错的。
-
-**Web 界面打不开。** 默认只绑回环地址。要从别的机器访问必须先有带认证的覆盖层，不要直接把 `webui_host` 改成 `0.0.0.0`。
-
-
-## 参考
-
-本页涉及的上游系统与参数出处：
-
-- RTAB-Map 论文：Labbé M, Michaud F。[RTAB-Map as an open-source lidar and visual simultaneous localization and mapping library for large-scale and long-term online operation](https://doi.org/10.1002/rob.21831)。*Journal of Field Robotics*, 2018。
-- RTAB-Map 代码与参数手册：[introlab/rtabmap](https://github.com/introlab/rtabmap)，参数含义见 [Tutorials·Advanced Parameter Tuning](https://github.com/introlab/rtabmap/wiki/Advanced-Parameter-Tuning)。
-- ROS 2 封装：[introlab/rtabmap_ros](https://github.com/introlab/rtabmap_ros)。
-- 本页的 Lite3 取值出自 [syswonder/robot-deep_robotics-lite3](https://github.com/syswonder/robot-deep_robotics-lite3) 的 `config/rtabmap_params.yaml` 与 `soma.yaml`；Go2 取值出自 [syswonder/robot-unitree-go2](https://github.com/syswonder/robot-unitree-go2)；Webots 取值出自 Robonix 仓库的 `examples/webots/config/rtabmap_params.yaml`。
+| 现象 | 检查方法 |
+| --- | --- |
+| 定位模式启动失败或无法加载 | 核对地图 ID、算法、存储挂载以及数据库或位姿图文件是否齐全。 |
+| SLAM Toolbox 无扫描或图不增长 | 核对 `LaserScan` 提供方和扫描时间戳上的 TF，再检查倾斜、高度保护、里程计突跳和新增节点阈值。 |
+| 地图已显示，机器人仍未就绪 | 查看定位状态和最新扫描。加载地图或看到恢复预览后，还需要等位姿通过验证。 |
+| RTAB-Map 运行中切回建图后只看见局部图 | 回到可闭环的已知区域，或重启并加载已保存版本。 |
+| 编辑栅格后导航仍走原路径 | 确认 SLAM Toolbox 正在已保存地图上定位，再检查导航的静态层实际订阅的话题。 |
