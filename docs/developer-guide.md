@@ -515,18 +515,17 @@ service:
     config: {}
 ```
 
-清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务若需要底盘，应在 `on_activate` 中发现目标运行实例，并在每次调用时建立 Channel：
+清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务可在 `on_activate` 中发现底盘并建立 Channel，在激活期间复用它。
 
 ```python
 from robonix_api import ATLAS, Deferred, Ok
-from robonix_api.atlas_types import Capability, Transport
+from robonix_api.atlas_types import Channel, Transport
 
-move_capability: Capability | None = None
+move_channel: Channel | None = None
 
 @navigate_service.on_activate
 def activate():
-    global move_capability
-    move_capability = None
+    global move_channel
     matches = ATLAS.find_capability(
         contract_id="robonix/primitive/chassis/move",
         transport=Transport.GRPC,
@@ -534,23 +533,22 @@ def activate():
     )
     if not matches:
         return Deferred("base_chassis is not ready")
-    move_capability = matches[0]
+    move_channel = navigate_service.connect_channel(
+        matches[0], "robonix/primitive/chassis/move", Transport.GRPC,
+    )
     return Ok()
 
 def execute_move(request):
-    if move_capability is None:
+    if move_channel is None:
         raise RuntimeError("base_chassis is not ready")
-    with navigate_service.connect_channel(
-        move_capability,
-        "robonix/primitive/chassis/move",
-        Transport.GRPC,
-    ) as channel:
-        return channel.call(request)
+    return move_channel.call(request)
 
 @navigate_service.on_deactivate
 def deactivate():
-    global move_capability
-    move_capability = None
+    global move_channel
+    if move_channel is not None:
+        move_channel.close()
+        move_channel = None
     return Ok()
 
 @navigate_service.on_shutdown
@@ -558,7 +556,7 @@ def shutdown():
     return deactivate()
 ```
 
-RPC Channel 只执行一次调用，因此在激活阶段保存发现的能力，每次调用时再用 `connect_channel(...)` 创建 Channel。`execute_move` 接收生成的 `chassis_pb2.ExecuteMoveCommand_Request`，返回对应响应。ROS 2 话题 Channel 可以持续发布或订阅，由建立它的生命周期阶段持有，并在停用阶段显式关闭。`Channel.close()` 成功后重复调用安全；关闭失败时应保留句柄并处理错误。
+`execute_move` 接收生成的 `chassis_pb2.ExecuteMoveCommand_Request`，返回对应响应。RPC 和 ROS 2 话题 Channel 都可以由建立它的生命周期阶段持有，并在停用阶段显式关闭。`Channel.close()` 成功后可以安全地重复调用。关闭失败时，保留句柄以便重试。
 
 ### 8.1 验证
 
@@ -1014,7 +1012,7 @@ channel = service.connect_channel(
 
 请求、响应和消息使用对应传输的生成类型：MCP 数据类、gRPC protobuf 消息或 ROS 消息。请求和发布消息也接受字典。`call(request, *, timeout=None)` 可指定超时；订阅回调接收 ROS 消息，类型、端点和 QoS 由 Channel 自动解析。
 
-通过同一个 Channel 可以查询或取消该次异步调用。用完 Channel 后调用 `close()` 释放通信资源并移除 Atlas 中的连接记录。
+Channel 从 Atlas 分配时开始，到 `close()` 释放时结束。期间可以对同一提供方的同一能力约定多次 `call(...)`，复用一次 Atlas 分配和底层传输。同一个 Channel 同时只允许一个活跃的 RPC，包括一元调用和流式调用。需要并行时，为每个调用分别建立 Channel。本地等待超时后，如果 RPC 仍在运行，Channel 会继续拒绝新调用，直到该 RPC 结束。
 
 | API | 用途 |
 |---|---|
@@ -1023,7 +1021,9 @@ channel = service.connect_channel(
 | `channel.close(*, timeout=5.0)` | 结束通信并释放连接。关闭失败时抛出异常并保留 Channel |
 | `ATLAS.get_channel(channel_id)` | 找回当前客户端保留的 Channel，未找到时返回 `None` |
 
-RPC Channel 只能执行一次 `call`，后续调用需要新建 Channel。异步 `rpc` 能力需在同一传输上声明 `/status` 和 `/cancel`。启动请求被接受后，Channel 会把非空的 `run_id` 传给这两个能力，缺少 `run_id` 时发送空请求。对仍在运行的异步调用，`close()` 会请求取消并等待状态进入终态。使用 `with channel:` 会在退出时调用 `close()`，关闭错误会向外传播。
+异步 `rpc` 能力需在同一传输上声明 `/status` 和 `/cancel`。同一 Channel 同时只允许一个未结束的执行。启动请求被接受后，`status()` 和 `cancel()` 会把当前执行的非空 `run_id` 传给对应能力，缺少 `run_id` 时发送空请求。`status()` 确认终态后可以再次 `call(...)`。
+
+`close()` 停止接收新调用，清理活跃的本地 RPC 和流，再释放 Atlas 分配。对仍在运行的异步执行，`close()` 会请求取消并等待终态。使用 `with channel:` 会在退出时调用 `close()`，关闭错误会向外传播。
 
 使用前生成对应类型：MCP 使用 `rbnx codegen -p <package> --mcp`，gRPC 使用 `rbnx codegen -p <package>`；ROS 2 使用 `rbnx codegen -p <package> --ros2`，并构建、加载生成的叠加层。Python 接口是同步的，在 asyncio 中应放到工作线程执行。
 

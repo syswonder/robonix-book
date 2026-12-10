@@ -149,7 +149,7 @@ rbnx codegen --mcp --ros2
 提供方启动时调用 `DeclareCapability`，将能力约定绑定到传输方式和候选访问地址。消费者使用前调用：
 
 ```text
-ConnectCapability(consumer_id, provider_id, contract_id, transport)
+ConnectChannel(consumer_id, provider_id, contract_id, transport)
 ```
 
 Atlas 返回最终访问地址和传输参数，并记录通道。消费者随后直接连接提供方。`Query` 只返回发现元数据，不公开访问地址，因此不能用 `Query` 绕过通道建立新连接。
