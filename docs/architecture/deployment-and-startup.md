@@ -53,11 +53,10 @@ rbnx build -f robonix_manifest.yaml
 1. Atlas
 2. Chronos（可选，部署清单声明 `system.chronos` 时启动；配置见[时间服务使用指南](../components/chronos.md)）
 3. Executor
-4. Keystone（可选，部署清单声明 `system.keystone` 时启动）
-5. Soma
-6. Vitals
-7. Pilot
-8. Liaison
+4. Soma
+5. Vitals
+6. Pilot
+7. Liaison
 
 每个内置系统块都会整体编码为 `--config-json`；当前二进制仍单独读取的字段（例如 `listen`、Atlas 地址和 Pilot 的 VLM 配置）还会转换为对应命令行参数。监听端口已被占用或 Pilot 必填参数为空时，`rbnx boot` 会在启动该组件前失败，避免连接到遗留进程。
 
