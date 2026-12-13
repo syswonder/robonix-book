@@ -10,6 +10,8 @@
 | [场景理解](scene.md) | `robonix/system/scene/*` | 7 | 场景状态、语义地图与对象注册表 |
 | [本体模型](soma.md) | `robonix/system/soma/*` | 5 | YAML/URDF、软件包启动、轮廓与运行状态快照 |
 | [健康评估](vitals.md) | `robonix/system/vitals/*` | 3 | 本体健康阈值评估与模块健康快照 |
+| [时间服务](chronos.md) | `robonix/system/chronos/*` | 5 | 时钟质量、参考时间、设备时钟转换模型与本地挂钟时间 |
+| [身份认证（Keystone）](../../reference/contracts.md#system) | `robonix/system/keystone/*` | 16 | 用户账号、登录会话、声纹验证与系统配置 |
 
 Atlas（能力目录本身）不走能力约定，而使用自己的 gRPC 接口，详见[能力目录](../../architecture/atlas.md)。新的系统软件包（包括 Scene）由框架自动注册共享的 `robonix/lifecycle/driver`，接收初始化、激活、停用和关闭命令，不创建新的 `robonix/system/*/driver` TOML。未实现生命周期回调时，框架记录警告并执行空操作。
 
