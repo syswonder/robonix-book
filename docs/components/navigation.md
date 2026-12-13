@@ -40,7 +40,7 @@ service:
 
 相对路径从 `robonix_manifest.yaml` 所在目录解析。
 
-`provider_ids` 支持四个角色：`map`、`odom`、`scan`、`scan_cloud`。它给的是 Atlas 上的提供方 ID，不是 ROS 话题名。服务在 `ConnectCapability` 拿到真实端点之后才订阅。
+`provider_ids` 支持四个角色：`map`、`odom`、`scan`、`scan_cloud`。它给的是 Atlas 上的提供方 ID，不是 ROS 话题名。服务通过 `ConnectChannel` 获取端点后订阅。
 
 ### 三维雷达
 
