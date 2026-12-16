@@ -50,7 +50,7 @@
 
 `args` 是该能力约定请求类型的 JSON 表示，字段名与 ROS IDL 一致，见[能力约定参考](contracts.md)和 [ROS IDL 参考](idl.md)。参数中的任意位置都可以写变量引用，Executor 在调用前把引用替换为变量的值。
 
-Executor 内置的 `run_python`（自 Robonix 1.2 起提供）和 `run_command` 不使用 ROS IDL，参数以能力目录给出的 JSON Schema 为准。下列行为自 Robonix 1.2 起适用：
+Executor 内置的 `run_python` 和 `run_command` 不使用 ROS IDL，参数以能力目录给出的 JSON Schema 为准：
 
 - `run_python` 必须且只能给出 `code` 或 `path` 之一。同一会话内的多次调用共用 Python 变量，不同方案之间也保留。这些变量与下文 `bind` 保存的变量无关。
 - `wait_seconds` 可选，取 1 至 120 的整数，默认 15。调用超过该秒数仍未结束时，Pilot 收到一次进度。调用继续执行，依赖它的节点继续等待。模型不应为了查看进度而重复调用。
