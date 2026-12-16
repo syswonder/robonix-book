@@ -50,7 +50,7 @@ REGISTERED -> Driver(CMD_INIT) -> INACTIVE
 INACTIVE   -> Driver(CMD_ACTIVATE) -> ACTIVE
 ```
 
-消费者应检查提供方是否为 `ACTIVE`。Atlas 会记录状态，但 `ConnectCapability` 本身不会因提供方非 `ACTIVE` 而拒绝连接。技能通常在初始化后保持 `INACTIVE`，由 Executor 在首次调用时激活。
+消费者应检查提供方是否为 `ACTIVE`。Atlas 会记录状态，但 `ConnectChannel` 本身不会因提供方非 `ACTIVE` 而拒绝连接。技能通常在初始化后保持 `INACTIVE`，由 Executor 在首次调用时激活。
 
 ## 三种传输
 
@@ -71,13 +71,13 @@ Atlas 会检查 `(transport, endpoint)` 冲突。ROS 2 访问地址可由 Atlas 
 `Query` 返回提供方、生命周期、能力约定、传输方式和传输参数，但故意不返回访问地址。消费者准备调用时必须执行：
 
 ```text
-ConnectCapability(consumer_id, provider_id, contract_id, transport)
-  -> channel_id + endpoint + transport params
+ConnectChannel(consumer_id, provider_id, contract_id, transport)
+  -> channel_id + endpoint + transport params + contract + optional status/cancel contracts
 ```
 
 Atlas 记录这条消费者到提供方的边，并把可连接的访问地址返回给消费者。随后消费者直接建立 gRPC、ROS 2 或 MCP 连接；数据不会经过 Atlas。
 
-使用结束后调用 `DisconnectCapability(channel_id)`。该操作是幂等的。提供方注销、心跳超时或同 ID 接管时，Atlas 会自动清除指向旧提供方的通道。
+旧版客户端仍可通过 `ConnectCapability` 获取端点和通道 ID。使用结束后调用 `DisconnectCapability(channel_id)`。该操作是幂等的。提供方注销、心跳超时或同 ID 接管时，Atlas 会自动清除指向旧提供方的通道。
 
 ## 命名空间诊断
 
@@ -128,7 +128,7 @@ Python 提供方框架默认每 30 秒发送一次心跳；Executor、Pilot、So
 | `Heartbeat` / `Unregister` | 维持或结束注册 |
 | `SetLifecycleState` | 上报提供方生命周期状态 |
 | `Query` | 按提供方 ID、命名空间、类型、能力约定和传输方式发现能力 |
-| `ConnectCapability` / `DisconnectCapability` | 获取访问地址并记录或释放通道 |
+| `ConnectChannel` / `DisconnectCapability` | 获取访问地址并记录或释放通道 |
 | `QueryContract` / `ListContracts` | 查询标准能力约定描述文件 |
 | `InspectAtlas` | 获取提供方、能力和通道的调试快照 |
 

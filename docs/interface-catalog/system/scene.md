@@ -25,7 +25,7 @@ title: 场景服务
 
 `list_objects` 返回可见物理对象、机器人和兼容用途的房间条目，可用其稳定 ID 调用 `goal_near` 或 `goal_room`；新消费方应改用 `list_regions` 获取完整房间几何（多边形、朝向）与时效状态。过期（stale）标记仍然可见并被显式标出，不会被隐藏。`goal_near` 只接受物理对象，房间或命名区域应交给 `goal_room`。两个目标接口都需要已经收到且非空的 `occupancy_grid` 才能给出 `reachable=true`；否则只返回失败原因，不能直接作为[导航服务](../service/navigation.md)目标。
 
-输入侧：场景服务通过 Atlas 以完整能力约定 ID 发现 ROS 2 输入。输入包括相机彩色图、深度图、内参、外参、地图位姿、里程计、占据栅格、地图生命周期，以及二维和三维雷达。这些 `contract_id` 不是 ROS 2 话题名；Scene 在 `ConnectCapability` 返回实际端点后才订阅。米制 RGB-D 投影首先通过 TF2 查询当前定位世界帧到选中相机光学帧的完整变换。只在 TF2 不可用时，才组合 `robonix/service/map/pose`（或 `robonix/service/map/odom`）与 `robonix/primitive/camera/extrinsics`；再失败才使用仅供 bring-up 的机身位姿、偏航角和配置相机高度近似。新部署必须提供连通世界帧、机身帧与相机光学帧的完整 URDF/TF；当前源码不提供 `robonix/system/soma/sensor_extrinsics`。
+输入侧：场景服务通过 Atlas 以完整能力约定 ID 发现 ROS 2 输入。输入包括相机彩色图、深度图、内参、外参、地图位姿、里程计、占据栅格、地图生命周期，以及二维和三维雷达。这些 `contract_id` 不是 ROS 2 话题名；Scene 通过 `ConnectChannel` 获取实际端点后订阅。米制 RGB-D 投影首先通过 TF2 查询当前定位世界帧到选中相机光学帧的完整变换。只在 TF2 不可用时，才组合 `robonix/service/map/pose`（或 `robonix/service/map/odom`）与 `robonix/primitive/camera/extrinsics`；再失败才使用仅供 bring-up 的机身位姿、偏航角和配置相机高度近似。新部署必须提供连通世界帧、机身帧与相机光学帧的完整 URDF/TF；当前源码不提供 `robonix/system/soma/sensor_extrinsics`。
 
 激光雷达数据不直接创建视觉语义对象；它是否参与场景融合取决于当前服务配置和处理链。上表是只读查询接口；`system/scene` 还通过 HTTP 提供标记的增删改查，以及地图保存、加载、删除和位姿估计操作。这些 HTTP 路由不属于 `robonix/system/scene/*` 标准能力约定。参考实现位于 `system/scene`。
 

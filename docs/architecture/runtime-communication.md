@@ -71,11 +71,11 @@ Atlas 是能力目录和控制面，不代理业务数据。一次完整连接�
 1. 提供方调用 `RegisterPrimitive`、`RegisterService` 或 `RegisterSkill` 注册身份。
 2. 提供方对每个 `(contract_id, transport)` 调用 `DeclareCapability`，登记传输参数和候选端点。
 3. 消费方用 `Query` 查找符合条件的提供方和能力。查询结果用于发现，不返回可直接访问的端点。
-4. 消费方调用 `ConnectCapability`，Atlas 返回最终端点、传输参数和 `channel_id`，并记录消费关系。
+4. 消费方调用 `ConnectChannel`，Atlas 返回最终端点、传输参数、`channel_id`、能力约定描述和异步调用所需的配套约定，并记录消费关系。
 5. 消费方直接通过 ROS 2、gRPC 或 MCP 连接提供方；图像、请求和工具结果不经过 Atlas。
 6. 使用结束后调用 `DisconnectCapability`。提供方退出或被同 ID 新实例接管时，Atlas 也会清理旧通道。
 
-因此，`ConnectCapability` 建立的是可观测的连接记录并发放端点，不是数据代理、消息总线或网络隧道。详细字段与诊断命令见 [Atlas 能力目录](atlas.md)。
+因此，`ConnectChannel` 建立的是可观测的连接记录并发放端点，不是数据代理、消息总线或网络隧道。详细字段与诊断命令见 [Atlas 能力目录](atlas.md)。
 
 ## 用户任务的调用链
 
@@ -105,7 +105,7 @@ Liaison 每次通过 Atlas 解析 Pilot 的实际端点；Pilot 同样通过 Atl
 - Speech 可以用 gRPC 提供语音识别与合成缓冲区，同时用 MCP 提供模型可调用的 `speak`。
 - 所有受管提供方都通过 gRPC Driver 接收生命周期命令，不影响其业务能力使用其它传输。
 
-接口目录中的传输列描述当前参考实现，不代表能力约定永久绑定该传输。具体部署仍应以 Atlas 中实际注册的 `(provider_id, contract_id, transport)` 为准。架构图里的 `/rgb`、`/odom`、`/map` 一类短标签只能视为某次部署的端点示例，不能代替完整 `contract_id`；消费方仍须通过 `ConnectCapability` 取得该实例的最终端点。图中把某个接口标成 gRPC、ROS 2 或 MCP，只表示画出的那条路径，不表示独占绑定。同一能力约定可以同时声明多种传输。图里没有列出的接口，也不能据此判定不存在。
+接口目录中的传输列描述当前参考实现，不代表能力约定永久绑定该传输。具体部署仍应以 Atlas 中实际注册的 `(provider_id, contract_id, transport)` 为准。架构图里的 `/rgb`、`/odom`、`/map` 一类短标签只能视为某次部署的端点示例，不能代替完整 `contract_id`；消费方仍须通过 `ConnectChannel` 取得该实例的最终端点。图中把某个接口标成 gRPC、ROS 2 或 MCP，只表示画出的那条路径，不表示独占绑定。同一能力约定可以同时声明多种传输。图里没有列出的接口，也不能据此判定不存在。
 
 ## 开发与排查
 

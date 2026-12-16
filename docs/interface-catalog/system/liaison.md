@@ -53,6 +53,7 @@ robonix-liaison (gRPC)
 
 - 没有麦克风或语音识别 → 模拟模式使用预设文本；非模拟模式发送错误并终止会话。
 - 没有声纹提供方 → 访问控制关闭时可回退到客户端 `client_user_id` 提示；访问控制开启时，该提示不能授权语音会话，必须由已登记声纹通过置信度阈值和允许列表，否则会话被拒绝。
+- 无法通过 Atlas 打开 Pilot 通道 → 语音会话发送 `ERROR` 事件后结束。
 - 没有语音合成或扬声器 → 跳过播放，文本回复仍走 `PILOT` 事件。
 
 ## 启动
@@ -64,7 +65,6 @@ system:
   liaison:
     listen: 127.0.0.1:50081
     log: info
-    pilot_endpoint: 127.0.0.1:50071  # 可选，默认从 atlas 发现
 ```
 
-也可手动起 `robonix-liaison --listen … --atlas … --pilot-endpoint …`，或用环境变量 `ROBONIX_LIAISON_PORT / ROBONIX_ATLAS_ENDPOINT / ROBONIX_PILOT_ENDPOINT`。
+也可手动起 `robonix-liaison --listen … --atlas …`，或用环境变量 `ROBONIX_LIAISON_PORT / ROBONIX_ATLAS_ENDPOINT`。
