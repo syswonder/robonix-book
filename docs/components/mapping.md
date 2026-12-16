@@ -96,8 +96,10 @@ service:
 
 ### 建图、保存与定位
 
+RTAB-Map 每次以 `map_mode: mapping` 启动时都创建空地图。若服务已经在运行，要从空图开始，请用建图模式重启 Robonix。
+
 1. 以 `map_mode: mapping`（默认）启动。服务创建一个空的运行数据库。低速走过需要建图的区域，最后回到已走过的位置。算法认出同一处地方时，可以用这次闭环修正一路积累的误差。观察地图中同一面墙是否重合。
-2. 在 Web 界面点击 `Save`，用新 ID 保存，例如 `demo-map`。运行库默认在 `/tmp/robonix-mapping-runtime`，正式地图数据库位于 `<maps>/<map_id>/rtabmap.db`。
+2. 仅保存空间地图时，在建图 Web 界面点击 `Save`，填写新 ID，例如 `demo-map`。要同时保存空间地图、Scene 对象和房间标注，在 Scene 的 `/user` 页面填写新 Map ID 后点击 `Save current`。RTAB-Map 运行库默认在 `/tmp/robonix-mapping-runtime`，正式地图数据库位于 `<maps>/<map_id>/rtabmap.db`。[场景服务的地图保存流程](./scene.md#保存一张地图)
 3. 加载 `demo-map` 并进入定位模式。根据是否要把它设为启动时加载的地图，选择以下操作。
    - **启动时加载。** 在服务的 `config` 下设置 `map_mode: localization` 和 `map_id: demo-map`，保存清单后重启 Robonix。服务启动时会加载这张地图。
    - **运行中加载。** 在 Web 界面打开 `Maps`，在 `demo-map` 条目上点击 `Load`。服务立即开始加载并切到定位模式，无需重启 Robonix。
@@ -106,6 +108,8 @@ service:
 加载时，RTAB-Map 将已保存的数据库复制到运行目录，并用副本定位。Web 界面顶部的 `Mapping` 和 `Localization` 用于切换当前会话的模式，也无需重启。要换一张已保存的地图，请从 `Maps` 加载。从定位切回建图时，旧图可能暂时从实时占据栅格中消失，直到新旧轨迹通过闭环重新连接。需要恢复到已保存版本时重新加载，建立新图时以建图模式重启。加载、重置或重启前先保存有用进度，重置会重新建立地图坐标原点。
 
 ### 调整 RTAB-Map 参数
+
+Docker 和原生部署默认关闭 RTAB-Map 的桌面可视化窗口。在无显示器的机器人上，也可以在启动 Robonix 前设置环境变量 `MAPPING_ENABLE_VIZ=false`，显式关闭该窗口。建图 Web 界面仍可使用。
 
 需要定制参数时，将模板复制到机器人部署目录下的 `config/rtabmap_params.yaml`，并在服务的 `config` 中添加 `params_file: config/rtabmap_params.yaml`。再用 `rtabmap_params` 覆盖少数与当前机器人有关的值，例如滤除机身回波所用的 `Grid/FootprintLength` 和 `Grid/FootprintWidth`。[RTAB-Map 参数模板](https://github.com/syswonder/service-map-rbnx/blob/bd90230f8250fb5b211d20d497b915c876546381/config/rtabmap_params.template.yaml)
 
@@ -116,9 +120,11 @@ service:
 
   | 部署与雷达 | 示例取值 | 取值依据 |
   | --- | --- | --- |
-  | Webots TIAGo，模拟 Hokuyo 二维雷达 | `true` | 一帧扫描覆盖连续的一段角度，可沿激光束更新障碍移走后露出的空地。[Webots 建图参数](https://github.com/syswonder/robonix/blob/a9785926ed9d95bca0da2a0213a5048439f301ea/examples/webots/config/rtabmap_params.yaml) |
+  | Webots TIAGo，模拟 Hokuyo 二维雷达 | `true` | Webots 的默认部署使用 SLAM Toolbox。切换到 RTAB-Map 并通过 `params_file` 加载这份配置后，射线追踪可沿激光束更新障碍移走后露出的空地。[Webots 建图参数](https://github.com/syswonder/robonix/blob/a9785926ed9d95bca0da2a0213a5048439f301ea/examples/webots/config/rtabmap_params.yaml) |
   | Lite3，Livox MID-360 三维雷达 | `true` | 该部署用 MID-360 点云生成二维占据栅格，并开启射线追踪更新空闲区域。更换输入或点云处理方式后重新验证。[Lite3 建图参数](https://github.com/syswonder/robot-deep_robotics-lite3/blob/main/config/rtabmap_params.yaml) |
   | Go2，Unitree UniLiDAR 三维雷达 | `false` | 每批点云覆盖的方向少且不固定，逐批做射线追踪容易画出放射状的空地。该配置可用地面回波标记已观测到的空闲区域。[Go2 建图参数](https://github.com/syswonder/robot-unitree-go2/blob/main/config/rtabmap_params.yaml) |
+
+  上表的 Lite3 和 Go2 参数文件已经设置了 `Grid/Sensor` 和 `Grid/FromDepth`。如果将其中一份用作 `params_file`，请从部署清单的 `config` 中删去 `occupancy_sources`，否则地图服务初始化会报错。
 
   换雷达或调整点云处理后，用同一条短路线分别测试两个取值。先移走一个已入图的障碍，检查旧记录能否清除。再观察一个激光能从下方穿过、底盘仍需避让的障碍，检查它是否被误清。对比两次的占据栅格，再决定取值。
 
@@ -146,15 +152,17 @@ service:
       map_mode: mapping
 ```
 
-示例设置 `localizer: amcl`，用于加载地图后从未知起点定位。部署环境需要 Nav2 map server 和 `nav2_amcl`。装有 `beluga_amcl` 的部署也可设置 `localizer: beluga`。取默认值 `none` 时，需要给出接近实际位置和朝向的位姿初值。
+示例设置 `localizer: amcl`，用于加载地图后从未知起点定位。部署环境需要 Nav2 map server 和 `nav2_amcl`。装有 `beluga_amcl` 的部署也可设置 `localizer: beluga`。
 
 ### 从零建图
 
-1. 要在启动时从空图开始，在部署清单中设置 `map_mode: mapping` 并省略 `mapping_base_map_id`，然后启动 Robonix。如果部署已经在运行，可以重启以应用清单，或直接在 Web 界面点击 `New mapping session`。后者无需重启，会替换当前的实时地图。
+1. 要在启动时从空图开始，在部署清单中设置 `map_mode: mapping` 并省略 `mapping_base_map_id`，然后启动 Robonix。若 SLAM Toolbox 已在运行，可在建图 Web 界面的 `Maps` 面板点击 `New mapping session`，直接用空地图替换当前实时地图，无需重启。此按钮仅在 SLAM Toolbox 下显示。
 2. 遥控机器人或用已部署的探索能力低速走图。回到已走过的区域时，检查实时扫描能否与图上的墙体对齐。
-3. 在 Web 界面点击 `Save`，用新 ID 保存，例如 `demo-map`。保存后可以在 `Maps` 中找到这张地图。
+3. 仅保存空间地图时，在建图 Web 界面点击 `Save`，填写新 ID，例如 `demo-map`。要同时保存空间地图、Scene 对象和房间标注，在 Scene 的 `/user` 页面填写新 Map ID 后点击 `Save current`。保存后可以在建图 Web 界面的 `Maps` 中找到这张地图。[场景服务的地图保存流程](./scene.md#保存一张地图)
 
 ### 在已保存地图上定位
+
+在部署清单的 `config` 中设置 `localizer: amcl` 或 `localizer: beluga`。如果修改了定位器配置，先重启 Robonix。加载已保存的地图时，系统会先用实时激光扫描在整张地图上自动寻找机器人的位置和朝向。
 
 **启动时加载。** 在部署条目的 `config` 下设置以下字段。保存清单后重启 Robonix，地图服务会在启动时加载 `demo-map` 并开始定位。
 
@@ -165,11 +173,30 @@ map_id: demo-map
 
 **运行中加载。** 在 Web 界面打开 `Maps`，在 `demo-map` 条目上点击 `Load`。服务随即开始加载和定位，无需重启 Robonix。
 
-1. 把机器人停在指定地图已覆盖、结构容易辨认的位置。启用 AMCL 或 Beluga 且未给出位姿初值时，服务先用当前扫描在这张地图内搜索。
-2. 明确的匹配可自动进入验证。有歧义时，界面最多显示五个编号候选，服务也会尝试用粒子滤波器逐步缩小搜索范围。核对位置和朝向后再选。如果所有候选都不匹配，可以点击 `Pose` 手动指定机器人的位置和朝向。也可以将机器人移到地图已覆盖、结构更容易辨认的位置，停稳后点击 `Relocalize`。新一轮定位会使旧候选失效。
+1. 自动搜索时，把机器人停在地图已覆盖、结构容易辨认的位置。
+2. 找到明确匹配时，系统会自动验证该位姿。有多个可能的位置时，可以打开工具栏的 `Candidates`，也可以点击定位进度卡片上的 `View candidates`。界面最多显示五个编号候选，核对位置和朝向后再选。
 3. 等 Web 界面显示 `Localization ready`。确认红色标记的位置和朝向与实际机器人一致，实时激光点也落在图上的墙体附近，再启动导航。
 
+如果已经知道机器人在地图上的大致位置，可以在系统搜索或等待选择候选时直接点击 `Pose` 手动标注。在地图上的对应位置按下，朝机头方向拖动，再点击 `Seed pose` 确认。系统会用实时激光扫描验证这个初值。如果候选都不合适、又难以判断机器人的位置，可以把机器人移到地图已覆盖、结构更容易辨认的位置，停稳后点击 `Relocalize` 重新搜索。新一轮定位会使旧候选失效。
+
 在已保存的地图上定位时，如果实时扫描持续对不上地图，或服务长时间收不到新扫描，当前位姿可能失效，服务会尝试重新定位。机器人被搬动后也可点 `Relocalize`，等位姿重新有效后再继续任务。
+
+#### 保留 `localizer: none` 时通过接口指定初值
+
+`none` 是默认值。网页的 `Load` 仍可加载地图，但系统会尝试沿用引擎当前位姿作为初值，从该初值开始做扫描匹配，跳过整张地图上的自动搜索。需要手动提供另一个初值时，请在加载地图的接口请求中传入。此模式下，Web 界面的 `Pose` 和 `Localization ready` 提示不可用。
+
+如果已知机器人大致在地图上的什么位置，可调用 `robonix/service/map/load_map`，将初值随地图一起传入。下面是加载 `demo-map` 的请求示例，`x`、`y` 和 `theta` 应换成机器人在这张已保存地图上的估计位置和朝向，单位分别为米、米和弧度。[空间地图接口](../interface-catalog/service/map.md)
+
+```yaml
+map_id: demo-map
+mode: localization
+has_initial_pose: true
+x: 1.0
+y: 2.0
+theta: 0.0
+```
+
+加载后，检查地图上显示的位置和朝向是否与机器人实际位置一致，并确认实时扫描与墙体对齐，再启动导航。
 
 ### 调整 SLAM Toolbox 参数
 
@@ -204,12 +231,12 @@ mapping_base_map_id: demo-map
 默认每新增 20 平方米已知区域就触发一次检查点（`checkpoint_area_m2`），相邻两次自动保存至少间隔 15 秒（`checkpoint_min_interval_s`）。在已知区域内巡检时，最长间隔默认是 60 秒（`checkpoint_max_interval_s`）。每个会话保留最近 20 份完整快照（`checkpoint_keep`），历史会话需要单独清理。
 
 1. 在 `Checkpoints` 选择会话和版本，找不到旧会话时切换至 `All history`，核对地图和缩略图。
-2. 点击 `Restore`。服务校验快照并试加载。打开恢复预览后，将机器人放在该快照已覆盖的已知自由区域，保持静止并确认位置。确认后才启动定位。
+2. 点击 `Restore and preview`，并在确认对话框中再次点击同名按钮。服务校验快照并试加载。打开预览后，将机器人放到该地图已标为空闲的区域，停稳并确保雷达能扫到周围环境。勾选预览中的位置确认复选框，再点击 `Robot ready: localize and resume mapping` 开始定位。
 3. 完成候选确认和实时扫描验证，再补扫并用新 ID 保存。若建图进入 `suspect` 并停止，先检查里程计、扫描对齐和图变形，再选择此前可信的检查点。
 
 ### 重建发生变化的区域
 
-区域重建会移除与选区相交的历史激光观测，再通过补扫重建局部地图。移动家具或改变隔断后，可以用它更新原生图。
+区域重建会移除与选区相交的历史激光观测，再通过补扫重建局部地图。移动家具或改变隔断后，可以用它更新原生位姿图。
 
 1. 在 `Maps` 选择没有活动栅格编辑的 SLAM Toolbox 地图，打开 `Local rebuild`。
 2. 框选矩形或闭合多边形，点 `Prepare local rebuild`，检查清理后的工作预览。与选区相交的射线也可能带走选区外的一部分观测。
