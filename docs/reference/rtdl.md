@@ -199,22 +199,32 @@ Pilot 边接收边校验，回复尚未结束时就可能下发前面已经完�
 }
 ```
 
-### 取消运行中的方案
+### 用户要求停止正在执行的任务
 
-用户消息 `m3` 要求停止任务 T1，请求中列出的运行中方案编号为 `PLAN_ID`：
+机器人正在执行任务 T1“去厨房”，用户发来新消息“别去了，停下”。Pilot 在本轮请求中给出两项信息：
+
+- 这条新消息的编号是 `m3`。
+- T1 正在运行的动作树，方案编号（`plan_id`）是 `7`。每棵下发执行的动作树都有一个方案编号。
+
+模型返回取消操作，让 Executor 停止这棵动作树：
 
 ```json
 {
-  "content": "正在停止 T1。",
+  "content": "好的，正在停下。",
   "message_updates": [{"message_id": "m3", "parent_task_id": "T1"}],
   "rtdl_parent_task_id": null,
-  "rtdl_description": "停止 T1",
-  "rtdl": {"op": "cancel_plan", "plan_id": "PLAN_ID"},
+  "rtdl_description": "停止前往厨房",
+  "rtdl": {"op": "cancel_plan", "plan_id": "7"},
   "task_updates": []
 }
 ```
 
-取消完成、T1 不再有运行中的动作树后，模型在下一轮把 T1 的状态更新为 `failed` 或 `superseded`。
+各字段的含义如下：
+
+- `message_updates`：消息 `m3` 说的是任务 T1。
+- `rtdl`：取消方案 `7`。这里填写取消操作，不填写动作树。
+- `rtdl_parent_task_id`：本轮没有下发新的动作树，因此为 `null`。
+- `task_updates`：动作树此时还在运行，不能关闭 T1，因此为空。确认取消完成后，模型在下一轮把 T1 的状态更新为 `superseded`。
 
 ## JSON Schema
 
