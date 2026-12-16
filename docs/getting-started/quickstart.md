@@ -67,15 +67,11 @@ python3 -c 'import grpc_tools.protoc; print("grpc_tools: ok")'
 
 ## 2. 安装 Robonix
 
-克隆源码并初始化子模块。本页的命令输出、参数默认值和界面截图都取自 `223675d9`，跟着做时检出同一个提交，看到的东西才和这里一致：
+克隆 Robonix 的 `dev` 分支并安装。下面的命令会一并初始化子模块。
 
 ```bash
-git clone --recurse-submodules https://github.com/syswonder/robonix.git
+git clone --branch dev --recurse-submodules https://github.com/syswonder/robonix.git
 cd robonix
-git checkout --detach 223675d9a5000e70debae4f2512404cec5c9c442
-git submodule update --init --recursive
-
-git rev-parse HEAD
 git submodule status --recursive
 make install
 ```
@@ -88,7 +84,7 @@ rbnx --version
 rbnx path root
 ```
 
-**预期结果：** `git rev-parse HEAD` 输出 `223675d9a5000e70debae4f2512404cec5c9c442`；`rbnx path root` 输出刚克隆的 Robonix 仓库绝对路径。
+**预期结果：** `rbnx path root` 输出刚克隆的 Robonix 仓库绝对路径。
 
 ## 3. 配置视觉语言模型
 
@@ -194,6 +190,10 @@ RViz2 是验收和排障工具，机器人无头运行时不需要它。示例�
 
 ### 终端 2：Robonix 系统
 
+:::warning[检查网络访问范围]
+Webots 示例中的 Client Gateway 默认监听 `0.0.0.0:7870`，无需令牌即可访问。示例已启用仿真底盘控制。请在可信网络中运行。只在本机使用时，可在启动前按[配置 Gateway](./client.md#找到部署清单)设置 `host: 127.0.0.1`。
+:::
+
 ```bash
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 export VLM_API_KEY='sk-...'
@@ -226,6 +226,8 @@ Webots 部署清单配置以下系统组件和软件包：
 - 技能：探索；启动后保持 `INACTIVE`，第一次被调用时由 Executor 激活
 
 **预期结果：** 启动摘要中没有 `failures`，系统组件显示监听地址，原语与服务为 `ACTIVE`，Explore 为 `INACTIVE`。终端最后显示组件已启动以及 `rbnx-boot/logs` 路径。
+
+部署会自动启动 Client Gateway。要从浏览器查看相机和地图，按[图形客户端](./client.md#检查-gateway)检查 Gateway。
 
 Scene 调试页默认位于 [http://127.0.0.1:50107/](http://127.0.0.1:50107/)。页面同时显示二维占据栅格、语义对象、机器人位姿、三维点云和相机流；这些数据只有在相应提供方已经启动并发布后才会出现。
 
@@ -420,11 +422,11 @@ tail -n 120 "rbnx-boot/logs/${provider_id}.log"
 rbnx update
 ```
 
-更新会改变实际运行的源码修订号；团队复现问题时，应同时记录部署仓库和每个远程软件包的提交号。
+更新前请确认缓存目录里没有需要保留的本地修改。
 
 ## 下一步
 
-- [图形客户端](./client.md)：把 `rbnx chat` 换成网页界面，可以看 RTDL 树、用客户端电脑的麦克风和扬声器。
+- [图形客户端](./client.md)：在网页中发送任务、查看相机和雷达数据，或从 Studio 打开 Scene。
 - [系统部署与启动](../architecture/deployment-and-startup.md)：理解真实启动所有权、生命周期和日志位置。
 - [本体接入指南](../integration-guide/vendor-onboarding.md)：把 Webots 能力提供方替换为真实机器人硬件。
 - [开发者指南](../developer-guide.md)：从 template-rbnx 开发自己的原语、服务或技能。
