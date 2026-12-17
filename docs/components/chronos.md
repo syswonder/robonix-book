@@ -112,12 +112,12 @@ flowchart TB
 
 | 状态 | 编码 | 含义与典型触发条件 |
 |---|---|---|
-| `Initializing` | `0` | 刚注册或重置后，已接受观测数尚未达到 `minimum_observations` |
+| `Initializing` | `0` | 时钟域注册后，已接受的观测数尚未达到 `minimum_observations`。重置后，观测数不足时仍保持 `Reset` |
 | `Tracking` | `1` | 拟合完成且最新观测年龄不超过 `tracking_timeout_ns`，不确定度在阈值内 |
 | `Holdover` | `2` | 超过 `tracking_timeout_ns` 未收到新观测，依托已有斜率继续推算；保持时长从 `tracking_timeout_ns` 到期后起算，不确定度按 `max_drift_ppm` 随保持时长线性增长 |
-| `Reset` | `3` | 发生显式重置、非回绕设备时间戳倒退或参考时钟 `generation` 推进；旧模型系数以 `Unsynced` 保留旧代际身份直至重新拟合 |
+| `Reset` | `3` | 显式重置或设备时间戳因非回绕原因倒退时，Chronos 丢弃旧模型（`has_model=false`）。参考时钟的 `generation` 增加时，Chronos 保留旧模型的系数和代际信息，并将旧模型标记为 `Unsynced`，直到重新拟合 |
 | `Unsynced` | `4` | 保持时长（从 `tracking_timeout_ns` 到期后起算）超过 `holdover_duration_ns`、滚大的不确定度超过 `max_uncertainty_ns`，或参考时钟当前不可用 |
-| `Fault` | `5` | 拟合过程出现算术溢出等内部故障；操作在克隆状态上原子回滚，仅显式重置或更新的参考 `generation` 可清除 |
+| `Fault` | `5` | 拟合时发生算术溢出等内部故障，Chronos 回滚本次更新。显式重置、参考时钟的 `generation` 增加，或接受后续观测并成功更新模型，都能清除 `Fault` |
 
 模型估计同时包含四项防护机制：
 
