@@ -14,7 +14,7 @@ title: 导航服务使用指南
 
 导航服务是系统安装的 ROS 2 Nav2 栈的包装层。它通过 Atlas 发现地图、里程计和雷达输入，把它们接到 Nav2 上，暴露 `robonix/service/navigation/*` 能力，并在 Nav2 的输出之后再加一道最终速度守卫。
 
-**当前的导航按室内场景设计。** 代价地图是二维的，地图来自[建图服务](./mapping.md)的二维占据栅格，`provider_ids` 不含 GNSS 角色。室外导航需要另外的地图表示与定位源，不在本页范围内。
+本页的室内导航使用[建图服务](./mapping.md)提供的二维占据栅格。使用实测路网、卫星与惯性融合定位和室外参考路线时，参见 [Scene 室外建图、定位与导航](./scene.md#outdoor-navigation)。
 
 **导航行为属于机器人部署，不属于这个软件包。** 每台机器人必须自带一份完整的 Nav2 参数 YAML，用 `params_file` 指过去。上游的 `config/nav2_params.example.yml` 是中性示例，不对应任何一台具体机器人。
 

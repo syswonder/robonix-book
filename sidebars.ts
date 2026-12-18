@@ -111,6 +111,7 @@ const sidebars: SidebarsConfig = {
             {type: 'doc', id: 'interface-catalog/primitive/camera', label: '相机'},
             {type: 'doc', id: 'interface-catalog/primitive/lidar', label: '激光雷达'},
             {type: 'doc', id: 'interface-catalog/primitive/imu', label: '惯性测量单元'},
+            {type: 'doc', id: 'interface-catalog/primitive/gnss', label: '卫星定位（GNSS）'},
             {type: 'doc', id: 'interface-catalog/primitive/audio', label: '音频'},
             {type: 'doc', id: 'interface-catalog/primitive/health', label: '设备健康'},
             {type: 'doc', id: 'interface-catalog/primitive/robot-description', label: '机器人描述'},
