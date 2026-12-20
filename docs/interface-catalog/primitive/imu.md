@@ -35,4 +35,6 @@ IMU 原语反馈惯性测量（角速度、线加速度、姿态），`topic_out
 | `heading_rad` | 范围为 `[-π, π)`，俯视逆时针为正。以北为零时，西为 `+π/2`。 |
 | `variance_rad2` | 航向方差，单位为弧度平方。航向或方差不可用时，相应字段为 `NaN`。 |
 
-Ranger 示例部署中的 WIT 原语向 `/wit_10axis/compass` 发布设备参考航向（`REFERENCE_DEVICE`），不能直接当作真北航向。该部署的定位服务采用 `legacy` 模式，`imu.course_heading` 关闭。实际输入是 `/wit_10axis/data`、`/wit_10axis/angular_velocity` 和 `/wit_10axis/status`，分别对应 `robonix/primitive/imu/` 下的 `imu`、`angular_velocity` 和 `status`，没有直接订阅 `compass`。安装参数见 [室外定位配置](../../components/scene.md#outdoor-navigation)。
+指南针消费方通过 Atlas 发现 `robonix/primitive/imu/compass`，并在使用读数前检查时间戳、参考类型和坐标系。Ranger 示例中的 WIT 原语向 `/wit_10axis/compass` 发布设备参考航向（`REFERENCE_DEVICE`），航向方差为 `NaN`。需要地理航向的消费方须先确定设备零点与北向的关系。[WIT 指南针发布实现](https://github.com/syswonder/primitive-wit-imu-rbnx/blob/1f86384306d250cb75883e82a4820b5707a031c1/vendor/wit_ros2_imu/node.py#L180-L187)
+
+Ranger 示例使用 `legacy` 定位，`imu.course_heading` 关闭。定位服务通过 `robonix/primitive/imu/` 下的 `imu`、`angular_velocity` 和 `status` 取得输入，示例话题分别是 `/wit_10axis/data`、`/wit_10axis/angular_velocity` 和 `/wit_10axis/status`。车体地图航向的配置和核对步骤见 [IMU 指南针和地图航向](../../components/scene.md#outdoor-compass)。

@@ -423,7 +423,7 @@ docker inspect <容器名> --format '{{.State.OOMKilled}}'
 
 #### 核对启动入口和传感器
 
-准备 Ubuntu 22.04、ROS 2 Humble、Nav2 以及与该提交匹配的能力约定和消息绑定。核对 [G70 的 GNSS 数据](../interface-catalog/primitive/gnss.md) 和 [WIT 九轴航向](../interface-catalog/primitive/imu.md#outdoor-heading)。按本机测量结果设置天线相对车体的偏移 `antenna_xy_m`、安装旋转 `imu.base_from_imu_rotation` 和磁偏角 `imu.magnetic_declination_rad`。不要沿用另一台机器的标定确认值。
+准备 Ubuntu 22.04、ROS 2 Humble、Nav2 以及与该提交匹配的能力约定和消息绑定。核对 [G70 的 GNSS 数据](../interface-catalog/primitive/gnss.md) 和 [WIT 九轴 IMU 的输出](../interface-catalog/primitive/imu.md#outdoor-heading)。使用本机测量的天线偏移、IMU 安装旋转和磁偏角。
 
 整机清单的 `service` 各项通过 `path` 指向软件包。三个包的 `package_manifest.yaml` 均以 `bash scripts/start.sh` 启动。下表给出示例清单的实例名，参数均写在相应实例的 `config` 下。
 
@@ -459,6 +459,51 @@ rbnx boot -f robonix_manifest.yaml
 
 启动后，打开 `http://ROBOT_IP:50107/outdoor`。将 `ROBOT_IP` 替换为机器人的可达地址，端口以 `web_port` 为准。页面应显示室外地图工具。采集前核对车头方向、定位质量和采集就绪状态。动态变换 `map → odom → base_link` 应由一个定位实例发布。
 
+#### 验证 IMU 指南针和地图航向 {/* #outdoor-compass */}
+
+在隔离场地保持车体静止，保持 Scene 执行和导航运动开关关闭。选一个可独立确认车头方向的位置，避开明显的磁干扰源。安装位置受电机或磁性材料影响时，按所用型号的说明检查磁场，再复核整机上的读数。[WitMotion 磁干扰说明](https://witmotion-sensor.com/pages/faq)
+
+1. 核对 `localization_outdoor.config.provider_ids.imu` 指向 WIT 实例。在示例部署中，`/wit_10axis/compass` 提供设备参考航向和采样时间，适合检查驱动读数。该版本的 `legacy` 定位从同一原语的 IMU 姿态读取绝对航向，另从角速度和状态话题读取陀螺仪及设备状态。两种航向的参考系见 [九轴 IMU 航向](../interface-catalog/primitive/imu.md#outdoor-heading)。
+2. 在定位清单的 `config.imu` 下填写 `base_from_imu_rotation` 和 `magnetic_declination_rad`。前者是从 IMU 坐标系到 `base_link` 的三阶旋转矩阵，后者以弧度表示，服务从安装换算后的偏航角减去该值。分别验证安装方向和北向参考后，再填写对应的 `mounting_confirmed` 和 `reference_confirmed`。
+3. 查看 `/localization/status` 中的 `heading.ready`、`heading.angle_age_s` 和 `heading.body_yaw_enu_rad`。地图航向采用东、北、天（ENU）坐标系，车头朝东约为 0，朝北约为 π/2。把地图箭头与实际车头对照。航向未就绪时先查 IMU 姿态、状态和时间戳，方向明显错误时先复核安装旋转、设备参考和磁偏角。确认 `capture_ready` 后再开始采集。
+
+示例使用 `estimator_mode: legacy` 和默认的 `imu.course_heading: false`。在本文引用的定位版本 `7a72f8ee` 中，设为 `true` 会在启动时用 IMU 航向对准，随后通过陀螺仪传播航向，并在符合条件时用 RTK 地速方向辅助纠偏。使用前应核对部署实际检出的定位版本。[定位源码与航向模式](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/README.zh-CN.md)
+
+#### 设置关键参数 {/* #outdoor-parameters */}
+
+整机清单按服务实例分别配置。以下默认值来自本节列出的源码版本。单位为米、秒和弧度，后缀为 `_deg` 的字段使用度。
+
+| 实例 | 字段 | 默认值或配置要求 | 调整后的影响 |
+| --- | --- | --- | --- |
+| 定位 | `origin`、`antenna_xy_m` | 固定 WGS84 经纬度必填，天线偏移默认 `[0.0, 0.0]`，按实测填写 | 定位与建图需使用同一原点。偏移量用 `base_link` 坐标表示，从车体原点指向 GNSS 天线。 |
+| 定位 | `imu.timeout_s`、`imu.yaw_std_deg` | `3.0` 秒、`20.0` 度 | 分别限制 IMU 样本的新鲜度，并声明航向观测的不确定度。 |
+| 建图 | `reference_point`、`origin_wgs84` | 通用默认点为 `gnss_antenna`，本流程设 `base_link` 并填写与定位一致的原点 | 决定路网记录的参考点。复用地图前核对参考点和原点。 |
+| 建图 | `limits.input_timeout_s`、`limits.join_radius_m` | `2.0` 秒、`2.0` 米 | 分别用于采集输入时效和补采合并时的连接半径。调整连接半径后要重新检查路口和相邻道路。 |
+
+[定位配置实现](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/localization_outdoor/configuration.py) · [建图配置实现](https://github.com/syswonder/service-map-outdoor-rbnx/blob/8ba1f9ecb0f1dd98883f6daa609d98393ca6a94c/outdoor_mapping/core.py)
+
+室外导航实例 `outdoor_execution` 在 `config.params_file` 指定部署自有的 Nav2 YAML。相对路径从整机清单所在目录解析。参考 [Nav2 参数文件结构](./navigation.md#文件结构) 组织节点和插件参数，再按下表选择写入位置。
+
+| 参数组 | 写入位置 | 作用 |
+| --- | --- | --- |
+| 控制器和速度平滑器 | Nav2 YAML 的 `controller_server.ros__parameters.FollowPath` 和 `velocity_smoother.ros__parameters` | 选择控制器插件，调整轨迹采样、评分项和平滑器加减速约束。 |
+| 速度与指令超时 | 实例 `config.policy` 的 `max_speed_mps`、`max_angular_speed_rps`、`command_timeout_s` | 此版本从清单向控制器和平滑器写入速度上限，并将指令超时写入平滑器。 |
+| 到达判定 | 实例 `config.policy.fixed_arrival_m`、`float_arrival_m` 以及 Nav2 YAML 的 `goal_checker.xy_goal_tolerance`、`yaw_goal_tolerance` | 前两项是参考路线任务按定位质量使用的到达容差。后两项用于 Nav2 控制器判断路径目标的位置和航向。 |
+| 代价地图与车体尺寸 | 实例 `config.global_grid` 及 `config.policy.footprint_radius_m`、`inflation_padding_m`、`inflation_cost_scaling` | 此版本在启动时根据清单生成代价地图。膨胀半径等于车体半径加膨胀余量。 |
+
+全局传感器代价图默认是原点位于 `(-100, -100)` 的 200×200 米固定网格。需要按车体位置移动窗口时，在 `outdoor_execution.config` 下显式设置 `global_grid`。以下示例使用 20×20 米的滚动窗口。实际选型需核对规划目标与传感器覆盖范围。
+
+```yaml
+global_grid:
+  origin: [-10.0, -10.0]
+  width: 20.0
+  height: 20.0
+  resolution: 0.1
+  rolling: true
+```
+
+加载路网后，在 Scene 预览路线，并核对代价图覆盖范围。启动器将最终配置写入导航运行目录的 `effective_nav2.yaml`。调参后对照该文件确认插件、上限和窗口已生效。[导航配置校验](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/outdoor_nav/configuration.py) · [Nav2 启动参数生成](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/outdoor_nav/service.launch.py)
+
 #### 采集、保存和加载路网
 
 新建地图会清空未保存的草稿。补采时，先加载原点和参考点均一致的地图，再用 `开始补采` 代替第 1 步。不要把天线参考地图当作 `base_link` 地图补采。
@@ -486,6 +531,7 @@ rbnx boot -f robonix_manifest.yaml
 | 现象 | 检查方法 |
 | --- | --- |
 | 收到定位状态但无法采集 | 核对 [GNSS 样本时间和解质量](../interface-catalog/primitive/gnss.md)、安装参数及定位原点。采集参考点为 `base_link` 时，还要确认定位服务已提供车体位姿。 |
+| 地图箭头与车头不一致 | 对照 [IMU 指南针和地图航向](#outdoor-compass) 核对设备参考、安装旋转、磁偏角和姿态数据时效。 |
 | 已加载地图但无法执行 | 核对定位绑定的地图 ID 和版本，再检查建图服务能否返回录制状态。无法确认录制状态时，Scene 会拒绝执行。 |
 | 预览失效 | 预览超过 120 秒、地图切换、版本变化或目标改变后，重新预览并核对路线。 |
 | 执行请求超时 | 先查询当前任务，核对任务 ID 和车体状态，避免重复提交。请求字段见 [Scene 室外接口](../interface-catalog/system/scene.md#outdoor-http)。 |
