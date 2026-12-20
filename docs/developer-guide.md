@@ -65,7 +65,7 @@ Robonix 为具身智能模型提供统一的运行时。硬件驱动以原语暴
 
 系统组件分两层，判据是能不能换掉。<strong>核心系统组件</strong>不可更换，只被上层依赖，启动不依赖任何系统级服务，包括 Atlas、Chronos、Keystone、Nexus、Scribe 和 Vitals。Vitals 运行时会消费 Soma 的健康流，但那是后台重试的数据订阅，Soma 不在时它照常启动并提供服务，只是健康数据降级。<strong>系统级服务</strong>可以替换，彼此之间存在依赖，包括 Executor、Liaison、Pilot、Scene、Sentinel 和 Soma。系统级服务与你要开发的导航、建图等服务处于同一层级，只是由 Robonix 自带。
 
-Keystone 和 Sentinel 只有设计说明，Nexus 是通信库的统称而非独立进程。开发软件包时不能依赖它们，也不能写进部署清单。Chronos 提供进程内时钟库与可选守护进程，详见[时间服务使用指南](components/chronos.md)。各组件的实现状态见[系统组件](architecture/components.md)。
+在部署清单中配置 `system.keystone` 即可启动 Keystone 身份服务。手册固定版本中的 Sentinel 随 Executor 执行调用策略检查。Nexus 是通信库的统称，无需在部署清单中单独启动。Chronos 提供进程内时钟库与可选守护进程，详见[时间服务使用指南](components/chronos.md)。各组件的实现状态见[系统组件](architecture/components.md)。
 
 开发软件包时会遇到以下系统组件：
 
@@ -516,48 +516,33 @@ service:
     config: {}
 ```
 
-清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务可在 `on_activate` 中发现底盘并建立 Channel，在激活期间复用它。
+清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务在 `on_activate` 中检查底盘是否就绪，每次发送移动指令时单独建立 RPC Channel。
 
 ```python
 from robonix_api import ATLAS, Deferred, Ok
-from robonix_api.atlas_types import Channel, Transport
+from robonix_api.atlas_types import Transport
 
-move_channel: Channel | None = None
+MOVE = "robonix/primitive/chassis/move"
+BASE = "base_chassis"
 
 @navigate_service.on_activate
 def activate():
-    global move_channel
     matches = ATLAS.find_capability(
-        contract_id="robonix/primitive/chassis/move",
-        transport=Transport.GRPC,
-        provider_id="base_chassis",
+        contract_id=MOVE, transport=Transport.GRPC, provider_id=BASE,
     )
     if not matches:
         return Deferred("base_chassis is not ready")
-    move_channel = navigate_service.connect_channel(
-        matches[0], "robonix/primitive/chassis/move", Transport.GRPC,
-    )
     return Ok()
 
 def execute_move(request):
-    if move_channel is None:
-        raise RuntimeError("base_chassis is not ready")
-    return move_channel.call(request)
-
-@navigate_service.on_deactivate
-def deactivate():
-    global move_channel
-    if move_channel is not None:
-        move_channel.close()
-        move_channel = None
-    return Ok()
-
-@navigate_service.on_shutdown
-def shutdown():
-    return deactivate()
+    with ATLAS.connect_channel(
+        consumer_id=navigate_service.id, provider_id=BASE,
+        contract_id=MOVE, transport=Transport.GRPC,
+    ) as channel:
+        return channel.call(request)
 ```
 
-`execute_move` 接收生成的 `chassis_pb2.ExecuteMoveCommand_Request`，返回对应响应。RPC 和 ROS 2 话题 Channel 都可以由建立它的生命周期阶段持有，并在停用阶段显式关闭。`Channel.close()` 成功后可以安全地重复调用。关闭失败时，保留句柄以便重试。
+`execute_move` 接收生成的 `chassis_pb2.ExecuteMoveCommand_Request`，返回对应响应。退出 `with` 时会调用 `close()`。该示例用于单次底盘指令。异步任务应保留 Channel 以便查询执行状态，详见下文的 `status()` 和 `cancel()`。
 
 ### 8.1 验证
 
@@ -1013,7 +998,7 @@ channel = service.connect_channel(
 
 请求、响应和消息使用对应传输的生成类型：MCP 数据类、gRPC protobuf 消息或 ROS 消息。请求和发布消息也接受字典。`call(request, *, timeout=None)` 可指定超时；订阅回调接收 ROS 消息，类型、端点和 QoS 由 Channel 自动解析。
 
-Channel 从 Atlas 分配时开始，到 `close()` 释放时结束。期间可以对同一提供方的同一能力约定多次 `call(...)`，复用一次 Atlas 分配和底层传输。同一个 Channel 同时只允许一个活跃的 RPC，包括一元调用和流式调用。需要并行时，为每个调用分别建立 Channel。本地等待超时后，如果 RPC 仍在运行，Channel 会继续拒绝新调用，直到该 RPC 结束。
+本节以手册的 `ROBONIX_SOURCE_REVISION` 固定版本为准。每个 RPC Channel 只能执行一次 `call(...)`。每次请求各建一个 Channel，用完后调用 `close()` 释放。若本地等待超时，先核实远端执行结果，避免重复下发动作。ROS 2 话题的发布和订阅不受这条单次 RPC 规则限制。
 
 | API | 用途 |
 |---|---|
@@ -1022,7 +1007,7 @@ Channel 从 Atlas 分配时开始，到 `close()` 释放时结束。期间可以
 | `channel.close(*, timeout=5.0)` | 结束通信并释放连接。关闭失败时抛出异常并保留 Channel |
 | `ATLAS.get_channel(channel_id)` | 找回当前客户端保留的 Channel，未找到时返回 `None` |
 
-异步 `rpc` 能力需在同一传输上声明 `/status` 和 `/cancel`。同一 Channel 同时只允许一个未结束的执行。启动请求被接受后，`status()` 和 `cancel()` 会把当前执行的非空 `run_id` 传给对应能力，缺少 `run_id` 时发送空请求。`status()` 确认终态后可以再次 `call(...)`。
+异步 `rpc` 能力需在同一传输上声明 `/status` 和 `/cancel`。启动请求被接受后，保留原 Channel 以便查询或取消。`status()` 和 `cancel()` 会将当前执行的非空 `run_id` 传给对应能力，缺少 `run_id` 时发送空请求。确认终态后关闭该 Channel。下一次执行请新建 Channel。
 
 `close()` 停止接收新调用，清理活跃的本地 RPC 和流，再释放 Atlas 分配。对仍在运行的异步执行，`close()` 会请求取消并等待终态。使用 `with channel:` 会在退出时调用 `close()`，关闭错误会向外传播。
 

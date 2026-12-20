@@ -6,7 +6,7 @@ Robonix 将具身智能运行时拆分为 12 项系统职责。它们是架构�
 
 ![Robonix 系统总体架构](/architecture/robonix-arch.png)
 
-总览图展示 Robonix 的系统职责和主要连接关系，其中既包括当前实现，也包括仍在规划中的组件。当前已经实现的主要任务调用链如下；Keystone 和 Sentinel 不在这条运行链中：
+下图展示任务从用户输入到能力调用的主路径。启用身份认证时，系统组件通过 Keystone 核验会话。Executor 在分发能力调用前使用 Sentinel 检查策略。
 
 ```text
 用户 -> Liaison -> Pilot -> Executor -> MCP 能力提供方
@@ -33,7 +33,7 @@ Robonix 以能力（Capability）为统一抽象。能力约定（Contract）定
 
 :::warning[当前安全边界]
 
-Sentinel 尚未实现。当前 Executor 会将验证后的 `do` 节点直接分发给能力提供方，不会执行 Sentinel 规则。现有控制包括 Executor 的方案取消与停止点、Liaison 的用户准入，以及各原语、服务和技能自己的参数校验。这些不等价于统一的运行时安全监督。
+Executor 将能力约定、调用参数和身份信息交给 Sentinel 判定。命中拒绝规则时，Executor 不会把该调用发给提供方。没有规则适用时，Sentinel 默认放行。部署时请核对已加载的规则，保留提供方的参数校验和设备自身的保护措施。
 
 :::
 
@@ -42,7 +42,7 @@ Sentinel 尚未实现。当前 Executor 会将验证后的 `do` 节点直接分�
 - **注册、时间、通信与日志**：Atlas 负责能力注册与发现；Chronos 负责进程内统一时钟、时钟质量、设备时钟对齐与本地挂钟查询；Nexus 是 gRPC、MCP 和 ROS 2 通信库的架构名称；Scribe 是进程内结构化日志库。
 - **任务与交互**：Liaison 承接用户输入，Pilot 规划，Executor 执行方案。
 - **本体、环境与健康**：Soma 提供原始本体 YAML、URDF、轮廓与本体运行状态，Scene 维护当前环境估计，Vitals 评估电源与部件健康。
-- **尚未实现的规划职责**：Keystone 负责身份与策略，Sentinel 负责能力调用前的安全判定。
+- **身份与调用策略**：Keystone 管理账户、角色和登录会话。Sentinel 根据调用上下文和已加载的规则判定是否允许调用。
 
 Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 Soma 进程的启动配置。当前实现只强制要求可读取的 `urdf.path` 和非空 `robot.id`；若声明 `robot.footprint`，还会校验它能形成包围本体原点的有限多边形。部件树、提供方 ID、能力路径、尺寸和描述等字段会作为原始 YAML 保留，但不会被 Soma 逐项验证。完整的编写规则与示例见[机器人本体接入指南](../integration-guide/vendor-onboarding.md#32-创建-somayaml)，`system.soma` 的进程配置和自动注入规则见[系统部署与启动流程](deployment-and-startup.md#soma-sidecar-与进程配置)。
 
@@ -63,7 +63,7 @@ Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 
 |---|---|---|---|
 | **Atlas** | 能力注册、能力约定目录与发现 | 已实现，独立进程 | `system/atlas` |
 | **Chronos** | 统一时间、时钟质量、设备时钟对齐与本地挂钟查询 | 已实现，可选独立进程与进程内时钟库 | `system/chronos`、`system/chronos/clock` |
-| **Keystone** | 用户身份、持久配置与访问策略 | 尚未实现；当前用户准入位于 Liaison | `system/keystone/README.md` |
+| **Keystone** | 账户、角色与登录会话 | 已实现，可由 `rbnx boot` 启动独立进程 | `system/keystone/README.md` |
 | **Nexus** | gRPC、MCP 和 ROS 2 通信库的集合 | 架构概念，不是独立进程 | `system/nexus/README.md` |
 | **Scribe** | 进程内结构化日志 | 已实现为 Rust 库；尚无中心日志服务 | `system/scribe` |
 | **Vitals** | 电源、部件与模块健康评估 | 已实现，独立进程 | `system/vitals` |
@@ -76,7 +76,7 @@ Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 
 | **Liaison** | 文本与语音交互入口、身份元数据和用户准入 | 已实现，独立进程 | `system/liaison` |
 | **Pilot** | 模型驱动的推理与 RTDL 规划 | 已实现，独立进程 | `system/pilot` |
 | **Scene** | 对象、空间关系、地图与当前环境估计 | 已实现，以系统软件包启动 | `system/scene` |
-| **Sentinel** | 能力调用前的安全策略判定 | 尚未实现，目前只有设计说明 | `system/sentinel/README.md` |
+| **Sentinel** | 能力调用前的策略判定 | 已实现，由 Executor 加载并执行规则 | `system/sentinel/README.md` |
 | **Soma** | 本体配置、URDF、轮廓与本体运行状态 | 已实现，独立进程 | `system/soma` |
 
 <span id="实现-vs-stub"></span>
@@ -97,7 +97,7 @@ Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 
 
 `rbnx boot` 会启动部署清单 `system:` 中配置的系统组件。若清单包含任何原语或技能软件包，`rbnx` 还会自动注入并启动 Soma，因此这类部署可以省略显式的 `system.soma` 配置。Atlas、Chronos（可选）、Executor、Pilot、Liaison、Soma 和 Vitals 是 `rbnx` 直接识别的内置 Rust 可执行程序。Scene 通过自己的软件包清单构建和启动。
 
-Nexus 是对通信库的统称，Scribe 是由系统组件直接链接的日志库，二者都没有独立守护进程。Keystone 和 Sentinel 尚无运行时实现，因此不能写入部署清单并期望 `rbnx boot` 启动它们。Chronos 的部署配置与接口边界见[时间服务使用指南](../components/chronos.md)。
+在部署清单的 `system.keystone` 下配置身份服务，`rbnx boot` 会启动 Keystone。手册固定版本中的 Sentinel 由 Executor 集成，无需单独启动守护进程。Nexus 是通信库的统称，Scribe 是进程内日志库，两者均无独立守护进程。Chronos 的配置见[时间服务使用指南](../components/chronos.md)。
 
 Soma、Scene 与 Vitals 的职责不同：Soma 聚合夹爪、关节、底盘等本体事实；Scene 维护机器人周围对象、地图位姿和空间关系的当前估计；Vitals 消费 Soma 健康流并进行阈值评估，同时轮询已适配的系统模块健康接口，输出电源、部件与模块健康判断。Vitals 当前尚未根据生存时间（Time To Live，TTL）判断 Soma 快照是否过期。
 
