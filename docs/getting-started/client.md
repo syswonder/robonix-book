@@ -3,65 +3,51 @@ import TabItem from '@theme/TabItem';
 
 # 图形客户端
 
-[Robonix Client](https://github.com/syswonder/robonix-client) 跑在**操作者自己的设备上**，不装在机器人上。机器人只负责跑 Robonix，人在自己的电脑上开一个网页去指挥它。
+本教程在 Webots 中启动一台 TIAGo Lite，用 [Robonix Client](https://github.com/syswonder/robonix-client) 查看相机和地图，最后把自己写的网页接入 Studio。机器人端运行 Robonix 和 Client Gateway，操作者的电脑运行 Client 和浏览器。第一次尝试时可以把两端放在同一台 Linux 主机上。
 
-这是它和 `rbnx chat` 的根本区别：`rbnx chat` 是机器人本机的终端界面，用机器人的音频设备；Client 用的是你这台设备的麦克风和扬声器，人不必守在机器人跟前。
+<div class="procedure-meta">
+  <div><strong>机器人端</strong>Robonix dev</div>
+  <div><strong>操作端</strong>Client main</div>
+  <div><strong>示例</strong>Webots TIAGo Lite</div>
+</div>
 
-目前支持 Linux、macOS 和 Windows。
+第一次使用，按第 1～5 节连接机器人、查看相机和地图。分机部署请看[局域网连接](#两台电脑在同一局域网)。已经能打开 Client 时，可直接跳到[调整速度](#选择速度档位)、[配置 Gateway](#7-配置-gateway-和底盘控制器)或[接入自己的页面](#8-把自己的页面接入-studio)。
 
-它只需要机器人 Atlas 的地址，Liaison、Executor 和音频能力都由它自己从 Atlas 发现，不用逐个填。
+![Webots 办公室相机画面，右侧同时显示激光雷达和里程计](/img/ui/cl-observe.webp)
 
-本页依据 [`739f8499`](https://github.com/syswonder/robonix-client/tree/739f8499) 编写。
+中间是 `tiago_camera` 的画面。右侧的两张卡片可独立切换，查看障碍物距离和底盘速度时不用离开相机视图。
 
-![Chat 页，一条探索任务正在执行。左侧是页面切换和会话列表，中间是对话，右侧自上而下是 Current Goal、RTDL Forest、Execution history、Node detail 和 Event Log。](/img/ui/cl-chat-live.webp)
+## 1. 启动机器人端
 
-右栏是它与 `rbnx chat` 最大的差别，也是排障时真正用得上的部分：
+按 [Webots 快速上手](./quickstart.md) 第 1～5 节安装 Robonix 并启动仿真和部署。示例已包含 Client Gateway，无需单独安装。保留运行仿真和部署的两个终端。
 
-| 面板 | 内容 |
-|---|---|
-| Current Goal | 当前目标，以及它被解析到哪个提供方、能力约定和操作。`EXECUTOR VERIFIED` 表示 Executor 已校验过这次调用 |
-| RTDL Forest | 正在执行的 RTDL 树 |
-| Active RTDL | 展开当前树的完整结构 |
-| Execution history | 已结束的执行记录，可以回看上一条任务怎么走的 |
-| Node detail | 点选某个节点后显示它的提供方、开始时间、耗时、参数与结果 |
-| Event Log | 本次会话的状态事件，用来判断任务卡在规划、执行还是等待 |
+### 确认连接地址
 
-它和 `rbnx chat` 提交任务的路径相同，都经 Liaison 到 Pilot，区别在三点：客户端是网页而非终端；它能可视化 RTDL 树和执行历史；语音可以用<strong>客户端这台电脑</strong>的麦克风和扬声器，而 `rbnx chat` 用的是机器人本机的音频设备。
+| 从哪里访问 | 默认地址 | 用途 |
+| --- | --- | --- |
+| 浏览器 → 本机 Client | `http://127.0.0.1:7860` | 打开操作界面 |
+| Client → 机器人 Atlas | `ROBOT_IP:50051` | 发现 Liaison、Executor 等提供方 |
+| Client → 机器人 Gateway | `http://ROBOT_IP:7870` | 获取 Studio 页面列表、感知数据和控制器 |
 
-客户端跑在操作者的电脑上，不装在机器人上。跟着 [Webots 快速上手](./quickstart.md)做完仿真的话，机器人端就是那台跑 `rbnx boot` 的机器；两者同机时 `--robot-host` 用 `127.0.0.1`。
+同机运行时，`ROBOT_IP` 用 `127.0.0.1`。分机运行时，用 Client 所在电脑能访问的机器人地址。Client 还会直连 Atlas 公布的服务端点。聊天需要 Liaison，查看执行状态需要 Executor，查看健康状态需要 Soma 和 Vitals。跨机时，请检查这些服务的监听地址和防火墙规则。
 
-## 1. 准备机器人端
+:::warning[启动前检查网络]
+[Gateway](https://github.com/syswonder/robonix/blob/dev/services/client_gateway/client_gateway/config.py) 默认监听 `0.0.0.0:7870`，默认不要求令牌。能访问该端口的人可以查看数据、修改共享链接，并操作已开放的控制器。只在可信网络开放所需端口。同机使用时可在[Gateway 配置](#找到部署清单)的 `config` 中设置 `host: 127.0.0.1`。不要向公网开放 Atlas、Gateway 或 Client。
+:::
 
-客户端所在主机必须能访问机器人 Atlas 的监听地址。需要从外部主机连接时，机器人部署清单至少要让 Atlas、Liaison 和 Executor 监听可信局域网或 Tailscale 接口。要用 Vitals 页，还得加上 Soma 和 Vitals。客户端经 Atlas 发现后直接连它们的 gRPC 端点，只监听回环时整页都是 unknown：
+### 检查 Gateway
 
-```yaml
-system:
-  atlas:
-    listen: 0.0.0.0:50051
-  executor:
-    listen: 0.0.0.0:50061
-  liaison:
-    listen: 0.0.0.0:50081
+在 **Client 所在电脑** 新开终端。以下命令适用于同机、未启用令牌的示例。跨机时换成机器人的地址和实际端口。
+
+```bash
+curl -fsS http://127.0.0.1:7870/api/v1/health
 ```
 
-Pilot 可以继续只监听机器人本机；Liaison 会发现并调用它。不要把这些端口直接暴露到公网。
+先看 `atlas`。值为 `ok` 表示 Gateway 能发现提供方。`sources` 中出现 `idle` 很常见，打开对应视图后才会按需订阅。若 `atlas` 为 `unavailable`，先在机器人端检查 Atlas 和 Gateway 的连接。
 
-若要使用客户端主机的麦克风和扬声器，机器人还需包含反向音频桥：
+> 使用 Webots 默认配置时，继续安装 Client 即可。自建部署请看[如何加入 Gateway](#自建部署如何加入-gateway)。
 
-```yaml
-primitive:
-  - name: audio_client_bridge
-    url: https://github.com/syswonder/primitive-audio-client-bridge-rbnx
-    branch: main
-    config:
-      transport: reverse
-      listen_host: 0.0.0.0
-      listen_port: 60002
-```
-
-客户端会自己从 Atlas 找到这个桥并连上去，不用在 Client 里填端口。`listen_port` 和 Atlas 一样，只应在可信局域网或 Tailscale 上可达，不要暴露到公网。
-
-## 2. 安装
+## 2. 安装 Client
 
 需要 Python 3.11 或更高版本。
 
@@ -97,7 +83,7 @@ brew install portaudio
 随后安装 Client：
 
 ```bash
-git clone https://github.com/syswonder/robonix-client.git
+git clone --branch main https://github.com/syswonder/robonix-client.git
 cd robonix-client
 python3 -m venv .venv
 source .venv/bin/activate
@@ -105,133 +91,445 @@ python -m pip install --upgrade pip
 pip install -e '.[audio]'
 ```
 
+Windows PowerShell 中把 `python3 -m venv .venv` 换成 `py -3 -m venv .venv`，激活命令换成 `.\.venv\Scripts\Activate.ps1`。
+
 ## 3. 启动并连接
 
-假设机器人 Atlas 位于 `192.168.1.50:50051`：
+Client 与机器人分开运行时，跳到[两台电脑在同一局域网](#两台电脑在同一局域网)。
+
+### 同机运行
+
+在已激活虚拟环境的 `robonix-client` 目录中执行：
 
 ```bash
-source .venv/bin/activate
+robonix-client --robot-host 127.0.0.1
+```
+
+打开 [本机 Client](http://127.0.0.1:7860/)，核对顶栏的 `Atlas` 地址。点击该地址，或从左下角 `Settings` → `Connection` 打开连接设置。修改后点击 `Save Settings`。`Liaison Endpoint` 通常留空，让 Client 从 Atlas 发现。
+
+![Connection 页面中的 Robot Host、Atlas Port 和 Client Gateway URL](/img/ui/cl-settings.webp)
+
+图中 `Robot Host` 为 `127.0.0.1`，因此默认 Gateway 地址是 `http://127.0.0.1:7870`。换到另一台电脑时，浏览器仍打开本机 `7860`，把 `Robot Host` 改为机器人地址。
+
+### 两台电脑在同一局域网
+
+假设 **A 运行 Webots 和 Robonix**，局域网地址为 `192.168.1.50`。**B 运行 Client 和浏览器**，地址为 `192.168.1.60`。请替换为自己的地址。**在可信局域网中使用默认配置，只需指定 A 的 IP，无需 Token 或 SSH 隧道。**
+
+**第一步，在 A 上确认监听范围。** 在 Linux 终端运行 `ip -br -4 addr`，找到连接局域网的网卡地址。标准 Webots 部署已经允许远程访问 Atlas、Gateway、Liaison 和 Executor。若曾按同机示例将 Gateway 的 `host` 改为 `127.0.0.1`，请在 `examples/webots/robonix_manifest.yaml` 中将 `client_gateway` 的 `config.host` 改为 A 的局域网地址，或删除该行以恢复默认监听。保留原有控制器和链接配置。
+
+在 A 的防火墙中只允许 B 访问所需的 TCP 端口。以下是 Webots 示例的端口，其他部署请以实际清单为准。
+
+| B 要使用的功能 | A 上需要可达的服务 | 示例端口 |
+| --- | --- | --- |
+| 发现机器人服务 | Atlas | `50051` |
+| 查看相机、控制底盘、打开 Studio 代理页面 | Gateway | `7870` |
+| 提交对话任务、查看执行状态 | Liaison、Executor | `50081`、`50061` |
+| 查看模型和健康数据 | Soma、Vitals | `50091`、`50093` |
+
+**需要 Vitals 页时**，还要修改 A 上同一份清单。Soma 默认只监听本机，Webots 也将 Vitals 绑定到本机。在已有 `system.soma` 下增加 `listen`，修改 `system.vitals.listen`。下面只展示要改的字段，请保留 `robot_yaml`、`runtime_reader_command` 等原有内容。
+
+```yaml
+system:
+  soma:
+    listen: 0.0.0.0:50091
+  vitals:
+    listen: 0.0.0.0:50093
+```
+
+修改清单后，保持仿真运行，在 A 原来的部署终端按 `Ctrl+C`，等待退出，再从 `examples/webots` 目录运行 `rbnx boot`。只用相机和 Studio 时可跳过 Soma 和 Vitals 的修改。
+
+**第二步，在 B 上验证连接。** 以下示例使用默认端口且未启用 Gateway 令牌。在已激活 Client 虚拟环境的终端执行：
+
+```bash
+python -c "import socket; socket.create_connection(('192.168.1.50', 50051), 3).close(); print('Atlas TCP OK')"
+curl -fsS --connect-timeout 3 http://192.168.1.50:7870/api/v1/health
+```
+
+Windows PowerShell 中将 `curl` 写成 `curl.exe`。第一条命令只验证 Atlas 端口可达。第二条应返回包含 `"atlas":"ok"` 的 JSON。若连接超时，先检查 A 的实际 IP、监听范围和防火墙。两台设备连接同一个访客 Wi-Fi 时，网络也可能禁止设备互访。
+
+**第三步，在 B 上启动 Client。**
+
+```bash
 robonix-client --robot-host 192.168.1.50
 ```
 
-浏览器打开 [http://127.0.0.1:7860/](http://127.0.0.1:7860/)。确认顶部的 **Robot Host** 是机器人地址、**Atlas Port** 是 `50051`，然后点击 **Connect**。状态变为在线后即可提交文本任务。
+在 B 打开 [http://127.0.0.1:7860/](http://127.0.0.1:7860/)。顶栏应显示 `192.168.1.50:50051`。若保存过旧的 `Client Gateway URL`，清空并保存，同时移除 `--gateway-url` 和 `ROBONIX_CLIENT_GATEWAY_URL` 的覆盖值。Client 会自动连接 `http://192.168.1.50:7870`。
 
-`--robot-host` 指定机器人；`--host` 指定 Client Web 页面监听在哪个本机地址。只在当前电脑访问页面时保留默认的 `--host 127.0.0.1`。
+打开 `Perception & Control` → `Observe` 确认画面更新，再打开 `Studio` → `Scene`。跨机时先用 `Proxy`，由 A 上的 Gateway 访问机器人本机页面。若选择 `Direct`，B 的浏览器也必须能访问该页面。B 上的 `127.0.0.1` 只指向 B。
 
-## 4. 使用页面
+如果能访问 Gateway 的设备中有些不应获得控制权限，请先收紧防火墙规则。需要额外验证访问凭据时，再看[可选的鉴权配置](#可选token-与-ssh-隧道)。
 
-左侧是页面切换，四个页面各管一件事：下达任务、看机器人健康、配音频、改连接参数。
+### 其他连接方式
 
-### 聊天（Chat）
+| 场景 | 启动方式或设置 |
+| --- | --- |
+| 恢复跟随机器人地址 | 清空 `Client Gateway URL` 后保存，并移除启动参数和环境变量中的覆盖值 |
+| 本次启动关闭 Gateway | `robonix-client --robot-host 127.0.0.1 --gateway-url ""` |
 
-顶栏是连接信息：**Robot Host** 和 **Atlas Port** 指向机器人，**User** 是提交任务时带的身份，右侧三个指示分别是运行状态、**Hands-free** 开关和连接状态。改了地址要重新 **Connect**。
+`--gateway-url` 优先于 `ROBONIX_CLIENT_GATEWAY_URL`，两者都优先于保存的地址。`--host` 控制本机网页监听地址，`--robot-host` 指向机器人。
 
-顶栏的 **New session** 开一条新会话。左栏只列历史会话，鼠标悬停某条会出现 **Rename** 和 **Delete**。会话之间互不影响，换一条会话等于换一条任务上下文。
+## 4. 查看相机与地图
 
-Conversation 面板右上角还有一个 **Clear**。它**删掉左栏的全部历史会话**并新开一条空的，不是只清当前会话的消息。只想删一条用那条会话上的 **Delete**。
+1. 打开 `Perception & Control`，选择 `Observe`。
+2. 展开右上角的 `Views`，在 `Cameras` 中选择 `tiago_camera`。检查画面和采样时间是否更新。选择 `tiago_camera · snapshot` 时，点击 `Capture` 取一帧，也可选择自动采样频率。
+3. 点击 `tiago_lidar · lidar` 和 `tiago_chassis` 旁的固定按钮，把雷达和里程计放在主画面右侧。点击卡片上的 `Swap to main` 可将其切到主视图。
+4. 在 `Views` 中选择 `mapping · occupancy_grid`，查看建图服务发布的占据栅格。
 
-中间是对话区。一轮任务会依次出现这些内容：
+![建图服务发布的占据栅格和固定在右侧的雷达、里程计](/img/ui/cl-grid.webp)
 
-```text
-STATUS  SUBMITTED TASK; WAITING FOR PILOT STREAM.
-STATUS  CONNECTED; WAITING FOR ROBONIX EVENTS.
-STATUS  IN_PROGRESS
-STATUS  PLANNING THE NEXT STEP
-STATUS  DONE
-ROBONIX 回复文本
+左下角的图例区分障碍物和空闲区域。要叠加多个数据源，选择 `Map`，在 `Layers` 中选择图层。若单独查看有数据，叠加后却少了一层，检查消息的坐标系、时间戳以及对应时刻到 `map` 的坐标变换。
+
+可订阅的数据源支持 `Rendering`。更改显示类型后点 `Apply view`，Client 会用新样本检查配置。选 `Automatic` 可恢复 Gateway 的默认显示方式。
+
+### 选择速度档位
+
+先确认连接的是 Webots 仿真。切到 `Control` 后，在顶部选择控制器。只检查接入结果时，确认能看到 `tiago_chassis` 和摇杆即可，无需移动机器人。
+
+![Control 模式顶部的底盘选择器、左下角摇杆和底部 Stop 按钮](/img/ui/cl-control.webp)
+
+在 `Control` 中选择 `tiago_chassis`，打开 `Control options` → `Speed`。Webots 已配置底盘上限，切换档位无需修改清单或重启。以下是满幅输入时的上限。
+
+| 档位 | 如何计算 | Webots 前后速度 | Webots 转向速度 |
+| --- | --- | --- | --- |
+| `Low speed` | 各轴上限的 30%，线速度最多 0.25 m/s、角速度最多 0.5 rad/s | 0.075 m/s | 0.15 rad/s |
+| `Medium` | 各轴上限的 65% | 0.1625 m/s | 0.325 rad/s |
+| `Fast` | 各轴上限的 100% | 0.25 m/s | 0.5 rad/s |
+
+要指定速度，选 `Custom speed`，在 `Forward and reverse (m/s)` 填 `0.10`，在 `Turning (rad/s)` 填 `0.20`，点 `Apply`。数值不能超过 [Gateway 设置的上限](#设置速度步长和超时)。只有允许横移的底盘才显示 `Sideways`。
+
+`Stop` 用于停止连续运动。切到 `tiago_chassis · move` 后，控制器按距离或角度执行单步动作，速度档位不可用，发出的动作不支持取消。真机测试前应清空周围区域、确认实体急停可用，并按设备能力设置低速限制。
+
+## 5. 在 Studio 打开 Scene
+
+选择 `Studio` → `Scene`，等待三维视图加载。顶部的标签由当前部署提供。Webots 示例还可以看到 `Console`，建图服务可用时可切到 `Mapping`。
+
+![Studio 内嵌的 Scene 三维语义地图与右侧对象列表](/img/ui/cl-scene.webp)
+
+在 `Scene` 中将右侧对象与三维地图上的标记对照。若标签存在但页面打不开，先检查右上角的 `Connection route`。
+
+| 路径 | 谁需要能访问目标页面 | 适用情况 |
+| --- | --- | --- |
+| `Proxy`（默认） | Gateway | 页面只在机器人本机可达，Client 为代理页面分配独立端口 |
+| `Direct` | 浏览器 | 浏览器可以直接访问页面发布的 URL |
+
+切换路径会重新加载页面，原页面会话不会迁移。路径偏好保存在当前浏览器中。
+
+![Studio 的 Manage links 中列出 Scene、Console 和 Mapping](/img/ui/cl-links.webp)
+
+打开 `Manage links` 可以看到入口来源。Webots 的 Scene 和 Mapping 由软件包提供，Console 由部署清单指定。
+
+## 6. 对话、健康状态与音频
+
+### 在 Chat 发送任务
+
+输入“目前有哪些能力？”并点击 `Send`。执行中按钮变为 `Steer`，此时发送的内容用于调整当前任务。点击 `Stop task` 请求停止当前会话的任务。
+
+![Chat 右上角打开的 Display Panel，含 RTDL Forest、Executor 和 Event Log](/img/ui/cl-chat-panel.webp)
+
+点击右上角的 `Display Panel`。没有任务时，`RTDL Forest` 显示 `waiting for task`。任务运行后可在这里看执行树，切到 `Executor` 查看执行情况，用 `Event Log` 回看事件顺序。
+
+### 在 Vitals 定位异常
+
+![Vitals 显示 TIAGo Lite 的部件树、机器人模型和软件模块状态](/img/ui/cl-vitals.webp)
+
+从左侧 `Body` 选择部件，对照中间的模型和右侧的信号。硬件正常但任务不可用时，先查底部 `Modules` 中的 Pilot 和 Executor，再切到 `Providers` 检查所需提供方。
+
+### 使用电脑的麦克风和扬声器
+
+Webots 示例已包含 `audio_client_bridge`。自建部署需要在 `primitive` 列表中加入[客户端音频桥](https://github.com/syswonder/primitive-audio-client-bridge-rbnx)。Client 从 Atlas 发现桥接端口。
+
+1. 打开 `Settings` → `Audio`，点击 `Refresh`。
+2. 在 `Session Route` 的 `Input Provider` 和 `Output Provider` 中选择 `audio_client_bridge`。若要用机器人本机设备，选择 `audio_driver`。
+3. 在 `Primitive Devices` 核对输入和输出设备。音频桥尚未连接时点击 `Connect`。
+4. 分别用 `Test Microphone` 和 `Test Speaker` 检查输入电平和播放效果。回到 `Chat` 后按 `F2` 开始录音，再按一次发送。
+
+![Audio 页的会话路由、设备列表和音频桥未连接提示](/img/ui/cl-audio.webp)
+
+图中 `Audio Device Server` 已上线，但音频桥提示 `provider reported no devices`。此时先检查系统麦克风权限和 PortAudio 设备枚举。若设备测试通过但语音任务失败，再检查 Speech 与 Liaison 日志。
+
+## 7. 配置 Gateway 和底盘控制器
+
+Webots 示例已经配置了相机、Studio 入口和 TIAGo 底盘的两种控制模式。**只想调整操作手感，先在 Client 中[切换速度档位](#选择速度档位)。要改变所有 Client 都必须遵守的上限，再修改机器人端的部署清单。**
+
+### 找到部署清单
+
+在 [examples/webots/robonix_manifest.yaml](https://github.com/syswonder/robonix/blob/dev/examples/webots/robonix_manifest.yaml) 的 `service` 列表中找到 `name: client_gateway`。下面是完整的服务条目。与示例原值相比，这里显式写出了监听地址、端口和指令超时，并把监听范围收窄到本机。
+
+```yaml
+service:
+  - name: client_gateway
+    path: ../../services/client_gateway
+    manifest: package_manifest.webots.yaml
+    config:
+      host: 127.0.0.1
+      port: 7870
+      command_timeout_s: 0.5
+      controllers:
+        tiago_chassis:
+          linear_x_max_mps: 0.25
+          linear_y_max_mps: 0
+          angular_z_max_rad_s: 0.5
+      move_limits:
+        tiago_chassis:
+          forward_m: 0.1
+          rotate_deg: 15
+      fixed_links:
+        - owner_id: console
+          name: web
+          title: Console
+          kind: http
+          upstream_url: http://127.0.0.1:4880/
 ```
 
-中间的 `IN_PROGRESS` 和 `PLANNING THE NEXT STEP` 会随着[方案](../interface-catalog/system/pilot.md)一轮轮推进反复出现。
+只改已有条目的 `config`，保留其他服务和链接。`host` 和 `port` 决定 Gateway 在哪里监听。`fixed_links` 用于[接入自己的页面](#8-把自己的页面接入-studio)。
 
-任务执行期间再输入一句，不会新开任务，而是作为任务调整指令（steer）加进去，消息前面标 `ADDED TO RUNNING TASK`：
+| 使用场景 | 机器人端配置 | Client 端设置 |
+| --- | --- | --- |
+| 同一台主机 | `host: 127.0.0.1` | `--robot-host 127.0.0.1` |
+| 可信局域网 | 监听机器人可达的网卡地址，或沿用默认的 `0.0.0.0` | `--robot-host` 填机器人 IP，保留默认端口时无需另填 Gateway 地址 |
+| 同机改用 `17870` | `host: 127.0.0.1` 和 `port: 17870` | 增加 `--gateway-url http://127.0.0.1:17870` |
 
-![同一条会话里的三轮对话。第二、三轮标着 ADDED TO RUNNING TASK，说明它们加进了正在执行的任务而不是另起一条。](/img/ui/cl-chat-multi.webp)
+`0.0.0.0` 表示在所有 IPv4 接口监听。Client 要填能访问机器人的具体地址。跨机还需要放通 Atlas 及其公布的服务端点。
 
-底部输入框旁边是 **Start recording**（等价于 `F2`）和 **Send**。任务执行期间，Send 左边会**多出**一个红色的 **ABORT ALL TASKS**，Send 本身仍在原位，此时按它是向运行中的任务追加一句。
+### 不配速度能用吗
 
-右栏是这个客户端比 `rbnx chat` 多出来的部分，排障时真正有用：
+可以看相机、地图和 Studio。通过 Gateway 控制底盘时，**每个提供方的每种控制模式都要单独配置**。Webots 已填好 `tiago_chassis`，自建部署的两张表默认都为空。
 
-| 面板 | 内容 | 什么时候看 |
-|---|---|---|
-| **Current Goal** | 当前目标，以及它被解析到哪个提供方、能力约定和操作。`EXECUTOR VERIFIED` 表示 Executor 已校验这次调用 | 判断 Pilot 有没有选对能力 |
-| **RTDL Forest** | 正在执行的 RTDL 树。标题栏给出 `1 active · plan 10 · round 1 · 1 call(s)` | 看任务被拆成了什么结构 |
-| **Active RTDL** | 展开当前树，节点按状态着色：未开始是灰蓝，执行中是黄色且正在跑的那个会呼吸闪动，成功是绿色，失败是红色 | 看卡在哪个节点 |
-| **Execution history** | 已结束的执行记录，数字是条数 | 回看上一条任务怎么走的 |
-| **Node detail** | 点选某个节点后显示它的提供方、开始时间、耗时，以及展开的调用参数与结果 | 看某次调用传了什么、返回了什么 |
-| **Event Log** | 本次会话的状态事件，带时间戳 | 判断卡在规划、执行还是等待 |
+| 你要做什么 | 必须配置 | 不配置时 |
+| --- | --- | --- |
+| 用键盘或摇杆连续移动、转向 | `controllers` 下对应的提供方 | 连续控制不可用 |
+| 每次只走一段距离或转一个角度 | `move_limits` 下对应的提供方 | 定步控制不可用 |
+| 只观察数据 | 两项都可省略 | 两种底盘控制都不可用 |
 
-Forest 里显示的是**当前正在执行的那一个 plan**，不是整条任务。一个任务通常由多个 plan 组成，Pilot 每次 `PLANNING THE NEXT STEP` 就产生下一个，界面上的 `Plan 10 · round 1` 就是它的编号。**一个 plan 执行完，它的树随即消失**，没有下一个时 Forest 显示 `No RTDL tree is currently executing`。要回看已经执行完的 plan，用 **Execution history**。
+`tiago_chassis` 是本例的 `provider_id`。接入自己的底盘时，先[查看控制器目录](#检查控制器目录)，把它换成目录中实际的 `provider_id`。只填一种配置就只开放对应模式，提供方本身也必须支持该能力。
 
-### 健康状态（Vitals）
+### 设置速度、步长和超时
 
-这一页回答的是机器人本体的硬件状态，例如温度、电压、电池和关节电机，数据由 Soma 汇总后交给 Vitals 按阈值评估。它不显示任务执行到哪一步，那属于 Chat 页的 RTDL 面板。任务失败时两边对着看，就能分清是硬件异常、提供方没就绪，还是规划本身有问题。
+| 字段 | Webots 示例 | 含义与取值 |
+| --- | --- | --- |
+| `linear_x_max_mps` | `0.25` | 前进和后退的最大线速度，单位 m/s，必须大于 0 |
+| `linear_y_max_mps` | `0` | 横移最大线速度，单位 m/s，0 禁用横移 |
+| `angular_z_max_rad_s` | `0.5` | 左右转向最大角速度，单位 rad/s，必须大于 0 |
+| `forward_m` | `0.1` | 单次前进或后退的最大距离，单位 m，必须大于 0 |
+| `rotate_deg` | `15` | 单次转向的最大角度，单位度，必须大于 0 |
+| `command_timeout_s` | 默认 `0.5` | 连续控制超过该时间未收到后续指令时，Gateway 发送停止指令。允许 0.2～2 秒 |
 
-![Vitals 页。顶栏是整机摘要，左栏是部件树，中间是 URDF 模型，右栏是选中部件的详情，底部是模块与提供方表。](/img/ui/cl-vitals.webp)
+例如，要把仿真的前后速度上限降到每秒 10 厘米，把 `linear_x_max_mps` 改为 `0.10`，其余两项保留。调小 `forward_m` 只会缩短每步距离。一次定步指令只能选择平移或旋转，已发出的动作不支持取消。
 
-顶栏是四个并列指标：**HARDWARE** 和 **SOFTWARE** 是健康计数，**BATTERY** 是电量百分比与电压，**UPDATED** 是上次刷新距今多久。右边还有 Soma、Hardware、Modules、Atlas 四个数据源的指示灯。右侧 **Alerts** 带数字，点开是告警中心。机器人有异常时名字后面出现 `WARN` 之类的徽标。
+`controllers` 中每个条目必须填齐三个速度字段，`move_limits` 中每个条目必须填齐两个步长字段。缺字段或数值越界会导致配置校验失败。要关闭一种控制模式，移除该提供方在相应表中的条目。超出已配置上限的指令会被 Gateway 拒绝。
 
-左栏 **Body** 是部件树，来自本体模型（Soma）声明的结构，例如底盘、左右轮、电池、头部相机、雷达、音频。每项后面一个状态点。点某个部件，中间的 URDF 模型会高亮它，右栏切换到它的详情。
+**使修改生效：** 保持 Webots 仿真运行。在原来运行 `rbnx boot` 的终端按 `Ctrl+C`，等待部署停止，在同一目录、同一环境重新运行 `rbnx boot`。等 `client_gateway` 进入 `ACTIVE` 后刷新 Client。
 
-右栏分三段：**IDENTITY** 是类型、父部件、由哪些提供方支撑、对应的 URDF link 和 joint；**STATUS** 是聚合健康、直接健康、就绪状态和数据来源；**SIGNALS** 是该部件上报的原始健康信号，没有就显示 `No direct health signals`。
+### 检查控制器目录
 
-底部两个表切换看：**Modules** 是 Robonix 各模块（executor、pilot、vitals 等）的健康、状态、来源和 TTL；**Providers** 是各能力提供方。`SELF_REPORTED` 表示该状态由模块自己上报，TTL 是这条状态的有效期。
-
-### 音频（Audio）
-
-![Audio 页。上半是音频服务与路由，下半选择输入输出的提供方和具体设备，并提供测试按钮。](/img/ui/cl-audio.webp)
-
-Client 启动时会自动起本机音频服务。**Audio Device Server** 仍显示 offline 时，点 **Start Audio**。
-
-**Robonix Audio Route** 决定语音从哪来、到哪去。点 **Refresh Route** 拉取当前可用的提供方，然后：
-
-1. **Input Primitive** 和 **Output Primitive** 都选 `audio_client_bridge`，表示用这台电脑的设备；选 `audio_driver` 则用机器人本机的设备。
-2. 在 **Input Device** 和 **Output Device** 里选具体的麦克风和扬声器，列表不全时点 **Refresh Devices**。
-3. 点 **Apply Route** 生效。
-4. 分别点 **Test Microphone** 和 **Test Speaker** 验证，前者应当看到输入电平，后者应当听到声音。
-
-路由生效后按 `F2` 开始一次语音输入，页面上的录音按钮作用相同。免按键语音要另外打开顶栏的 **Hands-free**。
-
-**Audio Log** 记录音频服务自己的日志，设备打不开时先看它。**Client Bridge Diagnostics** 检查这台电脑到机器人音频桥的连通性。
-
-**Voiceprint** 区域用于声纹：**Enroll Voice** 录一段音注册当前用户。部署开启访问控制时，语音任务要先通过声纹才会进入 Pilot。
-
-### 设置（Settings）
-
-![Settings 页。机器人地址、Atlas 端口、用户标识、录音时限和可选的 Liaison Endpoint。](/img/ui/cl-settings.webp)
-
-Settings 页有五个字段：**Robot Host**、**Atlas Port**、**Liaison Endpoint**、**User ID** 和 **Voice Record Limit (s)**。（**User Name** 在 Audio 页的 Voiceprint 区域，不在这里。）
-
-点 **Save Settings** 写入 `~/.config/robonix-client/settings.yaml`，页面同时在浏览器本地存储保留一份。
-
-**Liaison Endpoint 正常留空**，让 Client 从 Atlas 发现它。只有在 Liaison 不通过 Atlas 暴露、或要强制指向某个实例时才填。
-
-## 5. 最小验收
-
-按顺序完成以下检查：
-
-1. Connect 后状态为在线。
-2. 发送“目前有哪些能力？”并收到文本回复；部署已接入相机和图像理解能力时，再发送“你能看到什么？”验证视觉链路。
-3. 发送一个持续几秒的任务，在执行期间再提交一句修改要求，确认它作为任务调整指令生效。
-4. 打开 Active RTDL，确认显示的运行节点与 Executor 一致。
-5. 点击 **ABORT ALL TASKS**，确认按钮短暂显示 **Aborting**，随后任务结束且界面回到空闲。
-6. 使用音频桥时，确认麦克风测试有输入电平、扬声器测试能播放声音，再测试一次 F2 语音任务。
-
-## 排错
-
-### 一直离线
-
-确认输入的是 Atlas 所在机器，而不是客户端自己的地址：
+在 Client 所在电脑执行以下只读命令。这里沿用同机、默认端口、未开启令牌的示例。它不会向底盘发送动作。
 
 ```bash
-nc -vz 192.168.1.50 50051
+curl -fsS http://127.0.0.1:7870/api/v1/catalog | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+print("discovery_ok:", data["discovery_ok"])
+for item in data["controllers"]:
+    print(item["provider_id"], item["control_mode"], item["status"])
+    print(item.get("limits") or item.get("steps") or item.get("reason"))
+'
 ```
 
-同时检查机器人清单中的 Atlas 不是只监听 `127.0.0.1`。
+先确认 `discovery_ok` 为 `True`。再找 `tiago_chassis` 的两条记录：
 
-### 音频桥不可用
+- `twist` 的 `limits` 显示三项速度上限。按上面的降速示例修改后，`linear_x_max_mps` 应为 `0.1`。
+- `move` 的 `steps` 显示距离和角度上限。只改速度时，这两项保持原值。
+- 状态为 `unavailable` 且原因为 `Controller limits are not configured`，说明对应表中没有匹配的提供方。核对拼写和缩进。若完全没有该控制器，先检查 Atlas 发现结果、底盘提供方及其发布的能力。
 
-确认 Atlas 中存在 `audio_client_bridge`，并且它注册了 `robonix/primitive/audio/bridge_info`。桥接端口由该能力公布，Client 会把其中的环回主机名改写为当前 Robot Host 后主动连接；不要用猜测的固定端口排错。若 Client 已连接但设备列表为空，先检查操作系统是否允许当前终端访问麦克风，以及 PortAudio 是否能枚举设备。
+### 自建部署如何加入 Gateway
 
-### 文本可用但语音失败
+自建 Linux 部署可使用通用服务包。假设清单位于 `examples/my_robot/robonix_manifest.yaml`，将下面的条目加入已有 `service` 列表。按部署清单所在目录调整 `path`。先在未开放底盘控制的情况下验证连接，再按需加入上面的控制限制。
 
-Client 音频链路只负责采集和播放。语音识别、语音合成和唤醒词还要求机器人上的 Speech 服务正常启动，并且 Liaison 能发现所选的输入、输出与语音能力。分别查看 `audio_client_bridge`、`speech` 和 `liaison` 的提供方日志，不要只看 Client 页面上的最后一条错误。
+```yaml
+service:
+  - name: client_gateway
+    path: ../../services/client_gateway
+    config:
+      host: 127.0.0.1
+      port: 7870
+```
+
+通用包使用部署自身的 ROS 2 环境，即使只接入 gRPC 能力也需要加载 ROS 2。若默认 `python3` 无法导入 ROS 2 模块，先把 `ROBONIX_GATEWAY_PYTHON` 指向能导入这些模块的解释器。保留部署原有环境变量，在 Robonix 仓库根目录构建并启动：
+
+```bash
+rbnx build -p services/client_gateway
+rbnx boot -f examples/my_robot/robonix_manifest.yaml
+```
+
+启动后[检查 Gateway](#检查-gateway)。相机帧率、并发限制和媒体服务等可选字段见 [Gateway 配置定义](https://github.com/syswonder/robonix/blob/dev/services/client_gateway/config.spec)。
+
+### 可选：Token 与 SSH 隧道
+
+默认连接不需要这两项。按需选择：
+
+- **Token（令牌）** 用于验证访问凭据。Gateway 启动时设置了 `ROBONIX_GATEWAY_TOKEN_FILE`，才会要求每个 HTTP 请求和 WebSocket 握手携带令牌。令牌不加密流量，也不区分只读用户和操作员。
+- **SSH 隧道** 提供加密转发。让 Gateway 只监听 `127.0.0.1`，远程电脑就可以通过 SSH 访问，无需在局域网开放 `7870`。单独使用隧道也可以，不必启用 Gateway 令牌。
+
+启用令牌后，Client 必须用 `--gateway-url` 或 `ROBONIX_CLIENT_GATEWAY_URL` 显式指定 HTTPS 地址或本机回环地址。它会拒绝通过 `http://192.168.1.50:7870` 发送令牌。已有 HTTPS 反向代理时可跳过 SSH，确保代理为 HTTP 和 WebSocket 转发 `Authorization` 头。
+
+<details>
+<summary>用 SSH 连接启用了 Token 的 Gateway（Linux / macOS 终端）</summary>
+
+沿用第 3 节的两台电脑。A 运行 Webots，B 运行 Client。将 `robot@192.168.1.50` 换成你能从 B 登录 A 的 SSH 用户名和地址。下面演示同时使用两项。隧道只转发 Gateway，Atlas 等服务仍按[局域网配置](#两台电脑在同一局域网)连接。Client 网页保持本机访问。
+
+**1. 在 A 上启用令牌。** 将 `client_gateway` 的 `config.host` 设为 `127.0.0.1`，保留 `port: 7870`。保持仿真运行，停止原来的部署，在 `examples/webots` 目录执行：
+
+```bash
+mkdir -p "$HOME/.config/robonix"
+(umask 077; set -C; openssl rand -hex 32 > "$HOME/.config/robonix/gateway.token")
+docker cp "$HOME/.config/robonix/gateway.token" robonix_tiago_sim:/run/gateway.token
+export ROBONIX_GATEWAY_TOKEN_FILE=/run/gateway.token
+rbnx boot
+```
+
+令牌只需生成一次。Webots 的 Gateway 在容器中运行，容器重建后要重新复制文件。若 Gateway 直接运行在主机上，跳过 `docker cp`，把环境变量改为主机上的令牌文件绝对路径。
+
+**2. 在 B 上复制令牌并建立隧道。** 保持这个终端运行。
+
+```bash
+mkdir -p "$HOME/.config/robonix"
+scp robot@192.168.1.50:.config/robonix/gateway.token "$HOME/.config/robonix/gateway.token"
+chmod 600 "$HOME/.config/robonix/gateway.token"
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:17870:127.0.0.1:7870 robot@192.168.1.50
+```
+
+**3. 在 B 上另开终端。** 激活 Client 虚拟环境，先检查隧道，再启动 Client。
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:17870/api/v1/health
+export ROBONIX_GATEWAY_TOKEN_FILE="$HOME/.config/robonix/gateway.token"
+robonix-client --robot-host 192.168.1.50 --gateway-url http://127.0.0.1:17870
+```
+
+上面的 `curl` 没有携带令牌，预期返回 `401`。若返回 `200`，请检查 A 上的 Gateway 是否已加载令牌。启动 Client 后打开 `Studio`，确认能看到页面列表。`--robot-host` 仍填 A 的地址，只有 `--gateway-url` 指向 B 的隧道入口。
+
+结束时在 SSH 终端按 `Ctrl+C`。若切回默认直连，先在两端启动终端执行 `unset ROBONIX_GATEWAY_TOKEN_FILE`，恢复 Gateway 的局域网监听配置，并按第 3 节重启两端。更换令牌后，同步两端文件并重启 Gateway 和 Client。令牌不要写入清单或提交到仓库。
+
+</details>
+
+## 8. 把自己的页面接入 Studio
+
+Studio 顶部的每个标签对应一个 Link。以 HTTP 页面为例，Link 告诉 Studio 标签叫什么、页面在哪里、由谁访问。**声明 Link 不会启动网页服务。** 先让页面独立运行，再把地址交给 Gateway。
+
+| 你要做什么 | 改哪里 | 重启 Gateway 后 |
+| --- | --- | --- |
+| 临时查看一个已有的网页 | `Studio` → `Manage links` | 手动添加的入口消失 |
+| 让这台机器人每次启动都有这个标签 | 部署清单 `robonix_manifest.yaml` 中 Gateway 的 `config.fixed_links` | 从部署清单恢复 |
+| 让安装某个软件包的机器人都能看到它的页面 | 软件包清单 `package_manifest.yaml` 顶层的 `panels` | 随提供方上线而出现 |
+
+下面在同一台 Linux 主机上运行 Webots、Client 和浏览器。先给部署加一个固定入口，再试一次手动添加。最后用 Scene 说明如何把入口随软件包一起发布。
+
+### 8.1 启动一个能独立访问的页面
+
+在运行 Webots 的主机上新开终端。用空目录存放测试页，避免把源码目录里的其他文件一起发布出去。
+
+```bash
+DEMO_DIR="$(mktemp -d)"
+printf '%s\n' '<h1>Robot Status</h1><p>Link OK</p>' > "$DEMO_DIR/index.html"
+python3 -m http.server 8099 --bind 127.0.0.1 --directory "$DEMO_DIR"
+```
+
+保持这个终端运行，在浏览器中打开 [测试页](http://127.0.0.1:8099/)。看到 `Robot Status` 和 `Link OK` 再继续。如果 `8099` 已被占用，选一个空闲端口，并同步替换下文所有 `8099`。
+
+### 8.2 把入口写进 Webots 部署清单
+
+打开 Robonix 仓库中的 `examples/webots/robonix_manifest.yaml`，在 `service` 列表中找到 `name: client_gateway`。它的 `config` 下已有 `controllers`、`move_limits` 和 `fixed_links`。
+
+将原来的 `fixed_links` 一段替换为下面的内容。复制时让 `fixed_links` 和 `controllers` 对齐。第一项保留原有 Console，第二项是新页面。若清单里还有其他入口，只追加第二项。
+
+```yaml
+fixed_links:
+  - owner_id: console
+    name: web
+    title: Console
+    kind: http
+    upstream_url: http://127.0.0.1:4880/
+  - owner_id: demo
+    name: status
+    title: Robot Status
+    kind: http
+    upstream_url: http://127.0.0.1:8099/
+```
+
+`owner_id` 和 `name` 合起来标识一条 Link，本例是 `demo/status`。给其他页面另取一组标识。`title` 是标签文字。`kind: http` 表示网页。`upstream_url` 是 **Gateway 所在环境**能访问的完整地址，包含协议、端口和路径。
+
+Webots 默认使用主机网络，所以这里的 `127.0.0.1` 可以访问主机上的测试页。若 Gateway 在独立容器网络里，`127.0.0.1` 指向容器自身。应改用容器可达的上游地址，并让网页服务监听对应的受信任接口。
+
+只改清单时，保持仿真和测试页运行。在原来执行 `rbnx boot` 的终端按 `Ctrl+C`，等待部署停止，再从原来的 `examples/webots` 目录、用相同环境重新启动：
+
+```bash
+rbnx boot
+```
+
+### 8.3 确认 Gateway 收到配置
+
+等 `client_gateway` 进入 `ACTIVE` 后，在另一终端检查目录和代理。以下命令用于未开启令牌的同机示例。
+
+```bash
+curl -fsS http://127.0.0.1:7870/api/v1/links | python3 -m json.tool
+curl -fsS http://127.0.0.1:7870/panels/demo/status/ | grep -F 'Link OK'
+```
+
+**预期结果：** 第一条命令的 `links` 数组里有 `id` 为 `demo/status` 的记录，`source` 为 `deployment`，`enabled` 为 `true`。第二条命令能找到 `Link OK`。回到 Client，重新打开 `Studio` → `Robot Status`，确认标签内也显示这段文字。
+
+- **目录里没有记录**：核对启动时读取的部署清单、`fixed_links` 的缩进，以及同一层是否写了两次 `fixed_links`。若设置了可选的 `provider_id`，还要确认该提供方已激活。
+- **有记录但打不开**：从 Gateway 所在环境访问 `upstream_url`。先解决端口、路径或容器网络问题，再检查代理地址。目录里有记录只说明配置已被读取。
+- **代理可用，浏览器直连失败**：切回 `Proxy`。若浏览器必须使用不同的主机名或对外端口，可在该固定入口中另设 `direct_url`，保留原来的 `upstream_url` 供代理使用。
+
+### 8.4 临时添加一个入口
+
+若只想试用一个已有页面，可以从第 8.1 节直接跳到这里，无需重启部署。
+
+1. 在 `Studio` 中点 `Manage links`，找到 `Add link`。
+2. 在 `Title` 中输入 `Status test`。
+3. 浏览器能打开测试页时，选 `Direct`，在 `Direct URL` 中填 `http://127.0.0.1:8099/`。只有 Gateway 能访问测试页时，改选 `Proxy`，填入 `127.0.0.1:8099`。
+4. 点击 `Save`，关闭对话框，打开 `Status test` 标签。
+
+![Manage links 中填写的标题、Direct 路径和测试页地址](/img/ui/cl-link-form.webp)
+
+图中 `Robot Status` 来自部署清单，正在添加的 `Status test` 指向同一个页面。保存后它会标为 `Added in Studio`。这里单独运行了 Gateway 和 Client 来演示链接，顶栏的 `offline` 表示未连接 Atlas。
+
+同一 Gateway 的所有 Client 都能看到目录修改。手动入口可以编辑或删除，清单入口可以停用和恢复。手动添加的入口和启停状态只保留到 Gateway 进程退出。
+
+**清理示例：** 在 `Manage links` 删除 `Status test`，从清单移除 `demo/status` 这一项并重启部署，最后在运行测试页的终端按 `Ctrl+C`。保留 Console 和其他原有入口。
+
+### 8.5 随软件包发布页面
+
+如果网页由软件包自己提供，直接在该包的清单里声明。以 [Scene 软件包清单](https://github.com/syswonder/robonix/blob/dev/system/scene/package_manifest.yaml) 为例，下面的 `panels` 与 `package`、`capabilities` 同级。Scene 已包含这段配置，无需再添加。
+
+```yaml
+panels:
+  - name: scene
+    title: Scene
+    type: http
+    port: 50107
+    host_config: web_host
+    port_config: web_port
+    host_env: SCENE_WEB_HOST
+    port_env: SCENE_WEB_PORT
+```
+
+给自己的包接入页面时，先确保包的启动脚本会启动网页服务，再按以下步骤配置：
+
+1. 找到部署实际选用的软件包清单。若部署条目指定了 `manifest`，修改它指向的文件。已有 `panels` 时往列表追加一项。
+2. 把 `name` 和 `title` 改成包内唯一的入口名和显示名称。网页用 `type: http`，把 `port` 改成服务实际监听的端口。页面在子路径时加上 `path: /dashboard/`，默认路径是 `/`。
+3. 若地址和端口固定，可省略示例中的四行 `*_config`、`*_env`。若服务使用可配置端口，`port_config` 填部署条目中的配置键，`port_env` 填环境变量名。例如 Scene 优先读取 `web_port`，其次读取 `SCENE_WEB_PORT`，最后使用 `50107`。有效端口为 `0` 时会跳过这个入口。
+4. 确认部署包含该包和 `client_gateway`。首次加入软件包时先在部署目录运行 `rbnx build`，再运行 `rbnx boot`。启动时 `rbnx` 将软件包名和入口名组合成 Link ID，并绑定到部署中的提供方。
+5. 在 `/api/v1/links` 中查找 `source` 为 `package` 的记录。以 Scene 为例，ID 是 `com.robonix.system.scene/scene`。如果提供方尚未激活，先检查其启动日志。
+
+旧版本清单可能使用 `visualization.links`。当前版本只在没有顶层 `panels` 时才读取该字段。即使写的是 `panels: []`，旧字段也不会生效。包清单用 `type` 和 `port`，部署固定入口用 `kind` 和 `upstream_url`，两段配置不能直接互换。
+
+## 9. 按现象排错
+
+| 现象 | 先检查 |
+| --- | --- |
+| 顶栏 Atlas 地址不对或持续离线 | 点击顶栏地址核对 `Robot Host` 和 `Atlas Port`。检查 Client 是否能连接 Atlas 公布的服务地址 |
+| Chat 正常，Studio 和感知页同时不可用 | 在 Client 主机[检查 Gateway](#检查-gateway)。检查是否遗留了旧的 URL、空的启动参数或只监听回环的配置 |
+| Gateway 返回 `401` | 核对两端令牌文件和显式 Gateway 地址，确认代理同时转发 HTTP 和 WebSocket 的鉴权头 |
+| 只有一个 Studio 页面空白 | 切回 `Proxy`，检查 Gateway 能否访问上游页面、浏览器能否访问 Client 分配的面板端口 |
+| 可以看相机，控制器却被锁定 | 核对提供方 ID 和对应的 `controllers` 或 `move_limits`。不要通过放宽速度限制排查网络问题 |
