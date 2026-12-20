@@ -156,6 +156,7 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'reference/index', label: '生成说明'},
         'reference/contracts',
         'reference/idl',
+        'reference/rtdl',
         'reference/api',
       ],
     },
