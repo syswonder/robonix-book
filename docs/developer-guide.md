@@ -65,13 +65,14 @@ Robonix 为具身智能模型提供统一的运行时。硬件驱动以原语暴
 
 系统组件分两层，判据是能不能换掉。<strong>核心系统组件</strong>不可更换，只被上层依赖，启动不依赖任何系统级服务，包括 Atlas、Chronos、Keystone、Nexus、Scribe 和 Vitals。Vitals 运行时会消费 Soma 的健康流，但那是后台重试的数据订阅，Soma 不在时它照常启动并提供服务，只是健康数据降级。<strong>系统级服务</strong>可以替换，彼此之间存在依赖，包括 Executor、Liaison、Pilot、Scene、Sentinel 和 Soma。系统级服务与你要开发的导航、建图等服务处于同一层级，只是由 Robonix 自带。
 
-这 12 个名字里有 4 个目前没有运行时实现：Chronos、Keystone 和 Sentinel 只有设计说明，Nexus 是通信库的统称而非独立进程。开发软件包时不能依赖它们，也不能写进部署清单。各组件的实现状态见[系统组件](architecture/components.md)。
+在部署清单中配置 `system.keystone` 即可启动 Keystone 身份服务。手册固定版本中的 Sentinel 随 Executor 执行调用策略检查。Nexus 是通信库的统称，无需在部署清单中单独启动。Chronos 提供进程内时钟库与可选守护进程，详见[时间服务使用指南](components/chronos.md)。各组件的实现状态见[系统组件](architecture/components.md)。
 
 开发软件包时会遇到以下系统组件：
 
 | 组件 | 层 | 作用 | 软件包开发者何时需要配置 |
 |---|---|---|---|
 | Atlas | 核心 | 保存能力约定、提供方、能力和连接信息 | 每个软件包都要连接；通常只配置地址 |
+| Chronos | 核心 | 提供进程内时钟库、时钟质量与设备时钟转换模型流，以及本地挂钟 MCP 工具 | 需要设备时钟对齐、时钟质量观测或让模型查询当前时间时 |
 | Vitals | 核心 | 汇总组件与设备健康状态 | 提供健康能力或接入健康仪表盘时 |
 | Executor | 系统级服务 | 执行 Pilot 生成的机器人任务描述语言（RTDL）方案 | 技能或长任务需要验证执行、状态与取消时 |
 | Liaison | 系统级服务 | 承接客户端、文本和语音交互 | 接入外部客户端或语音链路时 |
@@ -135,7 +136,7 @@ primitive:
 (provider_id, contract_id, transport)
 ```
 
-Atlas 查询返回能力元数据。调用 `connect_capability(...)` 后得到的通道（Channel）才包含本次连接应使用的端点。
+Atlas 查询返回能力元数据。通过 [`connect_channel(...)`](#143-连接能力) 建立通道（Channel）后，调用方可用相同的接口发起 MCP、gRPC 或 ROS 2 服务调用，也可通过 Channel 收发 ROS 2 话题消息。
 
 ### 3.4 能力目录（Atlas）
 
@@ -515,48 +516,33 @@ service:
     config: {}
 ```
 
-清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务若需要底盘，应在 `on_activate` 中发现并连接目标运行实例：
+清单里的 `name` 会在启动时覆盖 `Service(id="my_navigate", ...)` 里的 `id`，按约定写成一致便于对照。该新清单省略 Driver 条目，框架会选择共享 `robonix/lifecycle/driver`；`provider.run()` 根据生成代码声明同一条 Driver 能力，启动流程连接它并发送 `CMD_INIT`，服务随后进入激活阶段。服务在 `on_activate` 中检查底盘是否就绪，每次发送移动指令时单独建立 RPC Channel。
 
 ```python
 from robonix_api import ATLAS, Deferred, Ok
-from robonix_api.atlas_types import Channel, Transport
+from robonix_api.atlas_types import Transport
 
-move_channel: Channel | None = None
+MOVE = "robonix/primitive/chassis/move"
+BASE = "base_chassis"
 
 @navigate_service.on_activate
 def activate():
-    global move_channel
-    if move_channel is not None:
-        move_channel.close()
-        move_channel = None
     matches = ATLAS.find_capability(
-        contract_id="robonix/primitive/chassis/move",
-        transport=Transport.GRPC,
-        provider_id="base_chassis",
+        contract_id=MOVE, transport=Transport.GRPC, provider_id=BASE,
     )
     if not matches:
         return Deferred("base_chassis is not ready")
-    move_channel = navigate_service.connect_capability(
-        matches[0],
-        "robonix/primitive/chassis/move",
-        Transport.GRPC,
-    )
     return Ok()
 
-@navigate_service.on_deactivate
-def deactivate():
-    global move_channel
-    if move_channel is not None:
-        move_channel.close()
-        move_channel = None
-    return Ok()
-
-@navigate_service.on_shutdown
-def shutdown():
-    return deactivate()
+def execute_move(request):
+    with ATLAS.connect_channel(
+        consumer_id=navigate_service.id, provider_id=BASE,
+        contract_id=MOVE, transport=Transport.GRPC,
+    ) as channel:
+        return channel.call(request)
 ```
 
-长期连接由获得它的生命周期阶段持有，并在停用阶段显式关闭。`Channel.close()` 是幂等操作，因此关闭阶段可以安全兜底。只为一次调用建立连接时使用 `with navigate_service.connect_capability(...) as channel:`；`with` 退出后不得继续使用其端点。
+`execute_move` 接收生成的 `chassis_pb2.ExecuteMoveCommand_Request`，返回对应响应。退出 `with` 时会调用 `close()`。该示例用于单次底盘指令。异步任务应保留 Channel 以便查询执行状态，详见下文的 `status()` 和 `cancel()`。
 
 ### 8.1 验证
 
@@ -863,6 +849,10 @@ skill:
 
 远程软件包使用 `url`，本地软件包使用 `path`。`manifest` 选择软件包提供的平台清单，例如 Jetson 原生清单。提供平台变体时仍要保留默认 `package_manifest.yaml`；完整字段见[软件包与部署清单规范](integration-guide/packaging-spec.md)。
 
+Pilot 可以直接在 `system.pilot.vlm` 中配置端点。`upstream`、`api_key` 和 `model` 三项都填写时，Pilot 使用该端点连接，不再读取模型目录。未写 `upstream` 但写了 `model` 时，该值被当作模型目录中的条目 ID。`upstream` 和 `model` 都未写时，Pilot 按 `ROBONIX_LLM_FEATURES`（默认 `vision,tools,stream`）从目录中解析端点。这两种情况下另写的 `api_key` 会替换目录条目的密钥。目录条目设置了 `context`、而 `vlm.context_window_tokens` 未设置时，Pilot 以前者作为上下文窗口。Pilot 也可以用 `ROBONIX_VLM_UPSTREAM` 或 `--vlm-upstream`（并配齐 model、api_key）显式指定端点。
+
+模型目录是 YAML 或 JSON 文件，其中的 `models` 列表描述可用端点、模型名、密钥变量、特性和上下文窗口。部署清单可以用 `model_catalog:` 指定目录文件；未指定时读取 `~/.robonix/models.yaml`（仅当文件存在），`ROBONIX_LLM_CATALOG` 的优先级高于这两者。`rbnx boot` 会提前校验目录、解析 Pilot 使用的端点，并在启动摘要中输出实际使用的模型、端点和来源。Scene、memgraph、memsearch 和 VLM Verifier 的选择顺序、字段和接口见[模型目录与用量记录](architecture/llm-model-access.md)。
+
 ## 13. 构建、启动与停止
 
 在部署目录执行：
@@ -909,6 +899,10 @@ rbnx boot -v -f robonix_manifest.yaml
 ```
 
 `-v` 会关闭 spinner 与光标回写，但不会启用 DEBUG；完整记录仍写入 `rbnx-boot/logs/`。
+
+`rbnx boot` 还会创建用量记录目录（默认 `<deploy>/rbnx-boot/llm-metrics/`），并通过 `ROBONIX_LLM_METRICS_DIR` 把路径传给所有组件。Pilot、Scene、memgraph（记录里的 `consumer` 是 `memory`）、memsearch 和 VLM Verifier 每次调用模型都会向该目录中的 JSONL 文件（每行一个 JSON 对象）追加一行记录，内容包括消费者、操作、端点主机、模型、状态、请求数（`attempts`，含重试）、token 数和延迟。客户端内部的重试不新增记录，只累加同一行的 `attempts`。Pilot 的 `plan` 请求打开流失败后，规划器会整体重试一次，这次重试另写一条记录。记录不包含提示词、回复和密钥，调用失败同样记录。
+
+未设置 `ROBONIX_LLM_METRICS_DIR` 时，组件不写记录；Pilot 在启动日志中说明记录已关闭，Python 组件在第一次调用记录接口时打印 `off`。`rbnx boot` 不会清空该目录。`rbnx clean -f` 默认保留它，加 `--llm-metrics` 才会删除。自定义目录位于 `<deploy>/rbnx-boot/` 之外时，`clean` 不处理它，需要自行清理。自定义目录位于 `rbnx-boot/` 内但名称不是 `llm-metrics` 时，`clean -f` 会把它当作普通运行产物删除。记录文件只追加、不轮转，长期运行时应按运维周期归档或删除。在部署目录运行 `rbnx llm-usage` 可以按消费者、操作、端点和模型汇总；字段、命令参数和 JSON 示例见[模型目录与用量记录](architecture/llm-model-access.md)。
 
 停止当前部署：
 
@@ -965,8 +959,14 @@ ATLAS.find_capability(
 
 ### 14.3 连接能力
 
+:::warning[`connect_capability` 已弃用]
+`ATLAS.connect_capability(...)` 和 `Primitive`、`Service`、`Skill` 的 `connect_capability(...)` 已弃用。旧接口仍返回端点和连接信息。请迁移到 `connect_channel(...)`，并通过返回的 Channel 调用、发布或订阅。
+:::
+
+Channel 封装 MCP 会话、gRPC 客户端和 ROS 2 通信对象的创建、收发和清理。Atlas 返回实际端点并记录连接，调用方与提供方直接交换业务数据。同一提供方上的并发请求由业务代码协调。
+
 ```python
-channel = service.connect_capability(
+channel = service.connect_channel(
     provider,
     contract_id,
     transport,
@@ -975,11 +975,45 @@ channel = service.connect_capability(
 
 | 参数 | 含义 |
 |---|---|
-| `provider` | `ATLAS.find_capability(...)` 返回的 `Capability`，或 `ATLAS.query_*` 返回的 `CapabilityProvider` |
-| `contract_id` | 要连接的能力约定 ID |
-| `transport` | 本次连接使用的 `Transport` 枚举、字符串或整数值 |
+| `provider` | 要连接的提供方，接受 `ATLAS.find_capability(...)` 返回的 `Capability`，或 `ATLAS.query_*` 返回的 `CapabilityProvider` |
+| `contract_id` | 能力约定 ID；约定中的 `mode` 定义交互模式，IDL 定义消息类型 |
+| `transport` | 本次连接使用的传输方式：`Transport.MCP`、`Transport.GRPC` 或 `Transport.ROS2`，也接受对应的字符串或整数值 |
 
-返回的 `Channel` 包含 `endpoint`、`channel_id` 和传输参数，并在 Atlas 中记录消费者到提供方的连接。用 `with channel:` 或显式调用 `channel.close()` 可以断开连接；提供方退出时也会关闭自己建立的全部通道。`Capability.description` 保存这项运行时实现的实例说明，能力约定的通用说明则位于 `ContractDescriptor.description`；消费者可合并两者。`McpParams` 当前只包含输入结构 JSON。
+`Primitive`、`Service` 和 `Skill` 共享这一接口，自动使用自身 ID 作为消费者 ID。独立消费者调用 `ATLAS.connect_channel(...)`，以关键字参数传入 `consumer_id`、`provider_id`、`contract_id` 和 `transport`。
+
+**传输方式在连接时选择，交互模式由能力约定定义。** 提供方必须声明支持所选传输，Channel 再根据 `transport` 与 `mode` 的组合确定收发方式：
+
+| 传输方式 `transport` | 交互模式 `mode` | Channel 用法 | 输入 → 输出 |
+|---|---|---|---|
+| MCP | `rpc` | `call(request)` | 单个请求 → 单个响应 |
+| gRPC | `rpc` | `call(request)` | 单个请求 → 单个响应 |
+| gRPC | `rpc_server_stream`、`topic_out` | `call(request)` | 单个请求 → 响应迭代器 |
+| gRPC | `rpc_client_stream`、`topic_in` | `call(request_iterator)` | 请求迭代器 → 单个响应 |
+| gRPC | `rpc_bidirectional_stream` | `call(request_iterator)` | 请求迭代器 → 响应迭代器 |
+| ROS 2 | `rpc` | `call(request)` | 单个服务请求 → 单个服务响应 |
+| ROS 2 | `topic_in` | `publish(message)` | 向提供方发布消息，可重复调用 |
+| ROS 2 | `topic_out` | `subscribe(callback)` | 接收提供方的消息，每个 Channel 订阅一次 |
+
+`topic_in`、`topic_out` 的方向以提供方为准。ROS 2 消费者向 `topic_in` 发布，从 `topic_out` 接收。
+
+请求、响应和消息使用对应传输的生成类型：MCP 数据类、gRPC protobuf 消息或 ROS 消息。请求和发布消息也接受字典。`call(request, *, timeout=None)` 可指定超时；订阅回调接收 ROS 消息，类型、端点和 QoS 由 Channel 自动解析。
+
+本节以手册的 `ROBONIX_SOURCE_REVISION` 固定版本为准。每个 RPC Channel 只能执行一次 `call(...)`。每次请求各建一个 Channel，用完后调用 `close()` 释放。若本地等待超时，先核实远端执行结果，避免重复下发动作。ROS 2 话题的发布和订阅不受这条单次 RPC 规则限制。
+
+| API | 用途 |
+|---|---|
+| `channel.status(*, timeout=30.0)` | 调用 `/status` 查询状态 |
+| `channel.cancel(*, timeout=30.0)` | 调用 `/cancel` 请求取消 |
+| `channel.close(*, timeout=5.0)` | 结束通信并释放连接。关闭失败时抛出异常并保留 Channel |
+| `ATLAS.get_channel(channel_id)` | 找回当前客户端保留的 Channel，未找到时返回 `None` |
+
+异步 `rpc` 能力需在同一传输上声明 `/status` 和 `/cancel`。启动请求被接受后，保留原 Channel 以便查询或取消。`status()` 和 `cancel()` 会将当前执行的非空 `run_id` 传给对应能力，缺少 `run_id` 时发送空请求。确认终态后关闭该 Channel。下一次执行请新建 Channel。
+
+`close()` 停止接收新调用，清理活跃的本地 RPC 和流，再释放 Atlas 分配。对仍在运行的异步执行，`close()` 会请求取消并等待终态。使用 `with channel:` 会在退出时调用 `close()`，关闭错误会向外传播。
+
+使用前生成对应类型：MCP 使用 `rbnx codegen -p <package> --mcp`，gRPC 使用 `rbnx codegen -p <package>`；ROS 2 使用 `rbnx codegen -p <package> --ros2`，并构建、加载生成的叠加层。Python 接口是同步的，在 asyncio 中应放到工作线程执行。
+
+迁移时，用 `channel.call(...)` 替换手动创建 MCP 会话、gRPC channel 和 Stub 或 ROS 2 服务客户端的代码；消费 ROS 2 话题时用 `publish` / `subscribe` 替换手动使用 `channel.endpoint` 创建通信对象。新 Channel 仍提供 `endpoint`、`channel_id` 和 `params` 供检查。`Capability.description` 保存运行时实现的实例说明，`ContractDescriptor.description` 保存能力约定的通用说明。
 
 ### 14.4 ROS 2 便捷接口
 
@@ -1014,35 +1048,49 @@ provider.emit(contract_id, message)
 
 `topic` 是实际 ROS 2 名称；`msg_type` 接受消息类或运行时可解析的类型字符串；`qos` 接受预设字符串或整数深度。`declare=True` 时，方法还会向 Atlas 声明能力。发布者的 `description` 是给调用方和模型看的实例说明。`emit` 按 `contract_id` 查找此前创建的发布者，未创建时抛出 `RuntimeError`。
 
-消费另一提供方发布的话题时，常规路径不是手写话题名，而是让 Atlas 返回实际端点和 QoS，再从 `Channel` 创建订阅。下面的代码放在已经创建的 `service` 实例中；`on_image` 是接收 `sensor_msgs/msg/Image` 的业务回调：
+消费另一提供方发布的话题时，先发现能力，再通过 Channel 订阅；消息类型、实际端点和 QoS 由 Channel 解析。下面的代码放在已经创建的 `service` 实例中；`on_image` 是接收 `sensor_msgs/msg/Image` 的业务回调：
 
 ```python
 from robonix_api import ATLAS, Ok
 from robonix_api.atlas_types import Transport
 
-@service.on_init
-def connect_camera(_config):
+image_channel = None
+
+@service.on_activate
+def connect_camera():
+    global image_channel
+    if image_channel is not None:
+        image_channel.close()
+        image_channel = None
     camera_rgb = ATLAS.find_unique_capability(
         contract_id="robonix/primitive/camera/rgb",
         provider_id="front_camera",
         transport=Transport.ROS2,
     )
-    channel = service.connect_capability(
+    image_channel = service.connect_channel(
         camera_rgb,
         camera_rgb.contract_id,
         Transport.ROS2,
     )
-    service.create_subscription_from_channel(
-        channel,
-        msg_type="sensor_msgs/msg/Image",
-        callback=on_image,
-    )
+    image_channel.subscribe(on_image)
     return Ok()
+
+@service.on_deactivate
+def disconnect_camera():
+    global image_channel
+    if image_channel is not None:
+        image_channel.close()
+        image_channel = None
+    return Ok()
+
+@service.on_shutdown
+def shutdown():
+    return disconnect_camera()
 
 service.run()
 ```
 
-`find_unique_capability` 负责发现并消除多实例歧义，`connect_capability` 在 Atlas 中建立消费者到提供方的连接，`create_subscription_from_channel` 使用返回的真实端点。当前实现尚未把 Atlas 返回的字符串 QoS 名称转换为 ROS 2 QoS 配置，而是使用后端默认值；需要精确 QoS 时，先完成能力发现，再用 `channel.endpoint` 和显式 `qos` 调用 `create_subscription(..., declare=False)`。只有在话题名由 Robonix 之外的系统固定、且调用方有意绕过 Atlas 发现时，才完全跳过能力发现；这种写法不会为消费端声明新能力。
+`find_unique_capability` 负责发现并消除多实例歧义，`connect_channel` 准备通信，`subscribe` 创建订阅。长期使用时应保存 Channel，并在停用阶段调用 `close()`；关闭会销毁本 Channel 的 ROS 对象并等待正在执行的回调结束，因此不要在订阅回调中关闭它。只有在话题名由 Robonix 之外的系统固定、且调用方有意绕过 Atlas 发现时，才直接使用 `create_subscription(..., declare=False)`。
 
 `create_publisher` 和 `create_subscription` 会立即创建 ROS 对象，应在 provider 注册后调用，通常放在 `on_init`。`declare_ros2_topic` 和 `declare_ros2_service` 只向 Atlas 声明端点；它们不会替开发者创建 `rclpy` 发布者、订阅者或服务。
 
@@ -1202,12 +1250,10 @@ def get_mode(
     )
 ```
 
-调用方先通过 Atlas 选择提供方并登记连接，再用生成的 `Stub` 调用：
+调用方先通过 Atlas 选择提供方，再通过 Channel 调用：
 
 ```python
-import grpc
 import map_pb2
-import robonix_contracts_pb2_grpc as contracts_grpc
 
 from robonix_api import ATLAS
 from robonix_api.atlas_types import Transport
@@ -1216,21 +1262,16 @@ target = ATLAS.find_unique_capability(
     contract_id="robonix/service/map/get_mode",
     transport=Transport.GRPC,
 )
-edge = consumer.connect_capability(
+with consumer.connect_channel(
     target,
     "robonix/service/map/get_mode",
     Transport.GRPC,
-)
-try:
-    with grpc.insecure_channel(edge.endpoint) as rpc_channel:
-        stub = contracts_grpc.RobonixServiceMapGetModeStub(rpc_channel)
-        response = stub.GetMode(map_pb2.GetMode_Request(), timeout=5.0)
-        print(response.mode)
-finally:
-    edge.close()
+) as channel:
+    response = channel.call(map_pb2.GetMode_Request(), timeout=5.0)
+    print(response.mode)
 ```
 
-`edge` 是 Atlas 中的逻辑连接，`rpc_channel` 是真正承载消息的 gRPC channel；两者都要关闭。
+Channel 负责创建和关闭底层 gRPC channel、绑定方法及消息类型；调用方无需创建 Stub。
 
 #### 服务端流式响应
 
@@ -1271,12 +1312,14 @@ def synthesize_stream(
 
 ```python
 import tts_pb2
-import robonix_contracts_pb2_grpc as contracts_grpc
 
-stub = contracts_grpc.RobonixServiceSpeechTtsStreamStub(rpc_channel)
-request = tts_pb2.SynthesizeStream_Request(text="你好")
-for chunk in stub.SynthesizeStream(request, timeout=30.0):
-    speaker.write(chunk.chunk.data)
+target = ATLAS.find_unique_capability(
+    contract_id="robonix/service/speech/tts_stream", transport=Transport.GRPC,
+)
+with consumer.connect_channel(target, target.contract_id, Transport.GRPC) as channel:
+    request = tts_pb2.SynthesizeStream_Request(text="你好")
+    for chunk in channel.call(request, timeout=30.0):
+        speaker.write(chunk.chunk.data)
 ```
 
 #### 客户端流式请求
@@ -1313,19 +1356,21 @@ def detect_wake_word(
     )
 ```
 
-调用方把任意可迭代对象传给 Stub；迭代结束表示客户端完成发送：
+调用方把请求迭代器传给 `call`；迭代结束表示客户端完成发送：
 
 ```python
 import audio_pb2
-import robonix_contracts_pb2_grpc as contracts_grpc
 
 def audio_chunks():
     for sequence, pcm in enumerate(microphone.frames()):
         yield audio_pb2.AudioChunk(data=pcm, sequence=sequence)
 
-stub = contracts_grpc.RobonixServiceSpeechWakeWordStub(rpc_channel)
-response = stub.DetectWakeWord(audio_chunks(), timeout=30.0)
-print(response.keyword)
+target = ATLAS.find_unique_capability(
+    contract_id="robonix/service/speech/wake_word", transport=Transport.GRPC,
+)
+with consumer.connect_channel(target, target.contract_id, Transport.GRPC) as channel:
+    response = channel.call(audio_chunks(), timeout=30.0)
+    print(response.keyword)
 ```
 
 #### 双向流式 RPC
@@ -1374,7 +1419,6 @@ def recognize_stream(
 ```python
 import asr_pb2
 import audio_pb2
-import robonix_contracts_pb2_grpc as contracts_grpc
 
 def asr_requests():
     for sequence, pcm in enumerate(microphone.frames()):
@@ -1382,12 +1426,17 @@ def asr_requests():
             chunk=audio_pb2.AudioChunk(data=pcm, sequence=sequence)
         )
 
-stub = contracts_grpc.RobonixServiceSpeechAsrStreamStub(rpc_channel)
-for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
-    print(event.text, event.is_final)
+target = ATLAS.find_unique_capability(
+    contract_id="robonix/service/speech/asr_stream", transport=Transport.GRPC,
+)
+with consumer.connect_channel(target, target.contract_id, Transport.GRPC) as channel:
+    for event in channel.call(asr_requests(), timeout=60.0):
+        print(event.text, event.is_final)
 ```
 
-建立三类流式调用的 Atlas 连接和 `rpc_channel` 与一元 RPC 示例相同。示例中的 `synthesizer`、`detector`、`decoder`、`microphone` 和 `speaker` 是软件包自己的业务对象；Robonix 固定的是处理函数形态、生成消息类型、Stub 以及能力发现和连接流程。服务端需要返回错误时，优先使用 `context.abort(grpc.StatusCode.INVALID_ARGUMENT, "...")`；该调用会抛出终止 RPC 的异常，因此后面不应再 `return` 或 `yield`。
+关闭尚未完成的 gRPC 流式 Channel 时，Channel 会停止读取新的请求项，并在有响应流时继续读取剩余响应。若超时后仍无法确认流已结束，关闭会报错并保留 Channel。请求生产者应支持停止，以免迭代器阻塞关闭。`call()` 的 `timeout` 在一元调用中限制本地等待，在流式调用中设置 gRPC deadline，有单个响应的客户端流式调用也用它限制本地等待。
+
+示例沿用一元调用中的 `ATLAS` 和 `Transport` 导入。`synthesizer`、`detector`、`decoder`、`microphone` 和 `speaker` 是软件包自己的业务对象。服务端需要返回错误时，优先使用 `context.abort(grpc.StatusCode.INVALID_ARGUMENT, "...")`；该调用会抛出终止 RPC 的异常，因此后面不应再 `return` 或 `yield`。
 
 ### 14.6 关闭行为
 
@@ -1404,7 +1453,7 @@ for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
 旧软件包若在清单中精确声明 `<provider-namespace>/driver`，则继续按[兼容流程](integration-guide/packaging-spec.md#42-已有命名空间-driver-的兼容流程)绑定完整的旧生成服务，或在满足单向迁移条件时使用共享运行时 Driver。该方式计划迁移；新软件包不要照此创建 Driver TOML。
 :::
 
-`provider.run()` 先执行同一套 bootstrap，再阻塞等待退出信号。Driver 的 `CMD_SHUTDOWN` 会先完成业务关闭回调和响应，再停止提供方；进程信号路径也会调用 `on_shutdown`。框架会关闭通过 `connect_capability` 建立的通道、受管子进程和 gRPC server。软件包自行创建的线程、设备句柄和后台任务，仍必须在生命周期回调中释放。
+`provider.run()` 先执行同一套 bootstrap，再阻塞等待退出信号。Driver 的 `CMD_SHUTDOWN` 会先完成业务关闭回调和响应，再停止提供方；进程信号路径也会调用 `on_shutdown`。框架会尝试关闭通过 `Primitive`、`Service` 或 `Skill` 建立的通道，并清理受管子进程和 gRPC server。业务应在停用回调中关闭自己持有的 Channel，并释放自行创建的线程、设备句柄和后台任务。
 
 ## 15. 常用命令行接口
 
@@ -1421,7 +1470,7 @@ for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
 | `rbnx boot [-v] [-f <manifest>]` | 启动整套部署；`-v` 关闭动态启动动画并实时输出 INFO/WARN/ERROR |
 | `rbnx shutdown [-f <manifest>]` | 停止对应部署 |
 | `rbnx update [-p <package> \| -f <manifest>]` | 更新远程软件包 |
-| `rbnx clean [-p <package> \| -f <manifest>] [--cache]` | 清理构建和运行产物 |
+| `rbnx clean [-p <package> \| -f <manifest>] [--cache] [--sessions] [--llm-metrics]` | 清理构建和运行产物；默认保留 `rbnx-boot/cache/`、`rbnx-boot/sessions/` 与 `rbnx-boot/llm-metrics/` |
 | `rbnx caps [-v]` | 查看提供方和能力 |
 | `rbnx contracts [-v]` | 查看 Atlas 已加载的能力约定 |
 | `rbnx describe --provider <id>` | 查看提供方的 `CAPABILITY.md` |
@@ -1433,6 +1482,7 @@ for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
 | `rbnx docs` | 从 `capabilities/` 重新生成 contracts/idl 参考文档 |
 | `rbnx config` | 查看/设置 rbnx 配置 |
 | `rbnx logs [-d <dir>] [-t <tag>] [-l <level>] [-f] [--json]` | 读取、筛选或跟随 Scribe 结构化日志 |
+| `rbnx llm-usage [-d <dir>] [--boot <id>] [--json]` | 汇总模型用量记录，默认读取 `ROBONIX_LLM_METRICS_DIR`，未设置时读取 `./rbnx-boot/llm-metrics/` |
 
 `rbnx clean -f robonix_manifest.yaml` 默认保留 `rbnx-boot/cache/`；只有加 `--cache` 才删除远程软件包缓存。单独执行 `rbnx start --config <file>` 时仍会先读取软件包清单；启动器确认提供方只注册唯一的共享生命周期 Driver 后，通过 `CMD_INIT` 发送合并配置。配置文件路径不会暴露给提供方进程。
 
@@ -1471,6 +1521,7 @@ for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
 | `name` | 本次部署名称 |
 | `catalog` | 整机目录发布元数据；运行时忽略 |
 | `env` | 在解析其余标量前设置环境变量 |
+| `model_catalog` | 可选；模型目录文件路径。省略时使用 `~/.robonix/models.yaml`（若存在），`ROBONIX_LLM_CATALOG` 覆盖两者 |
 | `system` | 内置系统配置与额外系统软件包 |
 | `primitive`、`service`、`skill` | 软件包实例列表 |
 | 实例 `name` | 运行时提供方 ID，必须与代码一致 |
@@ -1495,3 +1546,16 @@ for event in stub.RecognizeStream(asr_requests(), timeout=60.0):
 | `mode.type` | RPC 或话题方向 |
 
 同一 ID 在有效合并目录中只保留一个描述；后加载根可能覆盖先加载描述。软件包应复用标准能力约定，只有明确需要时才新增自定义 ID，并通过 `rbnx contracts -v` 检查最终来源。
+
+### 16.4 模型目录与用量记录环境变量
+
+| 变量 | 作用 |
+|---|---|
+| `VLM_BASE_URL`、`VLM_API_KEY`、`VLM_MODEL` | Scene、memgraph、memsearch 的显式端点；设置 `VLM_BASE_URL` 后这些消费者不再读取模型目录，只设置密钥或模型名不算显式端点。Pilot 用 `ROBONIX_VLM_*`，VLM Verifier 用自己的 `vlm` 块 |
+| `MEMGRAPH_LLM_BASE_URL`、`MEMGRAPH_LLM_API_KEY`、`MEMGRAPH_LLM_MODEL` | memgraph 的 LLM 检索使用的显式端点，优先于对应的 `VLM_*` |
+| `ROBONIX_LLM_CATALOG` | 模型目录文件路径，覆盖清单的 `model_catalog:` 和 `~/.robonix/models.yaml` |
+| `ROBONIX_LLM_FEATURES` | Pilot 从目录解析时要求的特性（目录条目的 `features`），默认 `vision,tools,stream` |
+| `ROBONIX_LLM_INPUT_TOKENS`、`ROBONIX_LLM_MAX_OUTPUT_TOKENS` | Pilot 从目录解析时用于检查上下文窗口的 token 估算，默认 `0`；其他消费者不读取 |
+| `ROBONIX_LLM_METRICS_DIR` | 模型用量记录目录；`rbnx boot` 默认设为 `rbnx-boot/llm-metrics/`，已有值优先 |
+
+`ROBONIX_LLM_KEY_ENVS` 由 `rbnx boot` 根据目录中的 `api_key_env` 生成并传给容器和启动器，通常不需要手动设置。Pilot 自己的 `ROBONIX_VLM_*` 与 `--vlm-*` 见第 12 节；`OPENAI_*` 是上述消费者在模型目录未配置时的兼容回退。

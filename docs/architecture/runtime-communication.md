@@ -71,11 +71,11 @@ Atlas 是能力目录和控制面，不代理业务数据。一次完整连接�
 1. 提供方调用 `RegisterPrimitive`、`RegisterService` 或 `RegisterSkill` 注册身份。
 2. 提供方对每个 `(contract_id, transport)` 调用 `DeclareCapability`，登记传输参数和候选端点。
 3. 消费方用 `Query` 查找符合条件的提供方和能力。查询结果用于发现，不返回可直接访问的端点。
-4. 消费方调用 `ConnectCapability`，Atlas 返回最终端点、传输参数和 `channel_id`，并记录消费关系。
+4. Python 客户端通过 `QueryContract` 读取能力约定描述，通过 `Query` 查找异步执行配套的 `/status` 和 `/cancel`。连接时调用 `ConnectCapability`，Atlas 记录消费关系，返回 `channel_id`、`endpoint`、`params` 和 `time_descriptor`。
 5. 消费方直接通过 ROS 2、gRPC 或 MCP 连接提供方；图像、请求和工具结果不经过 Atlas。
 6. 使用结束后调用 `DisconnectCapability`。提供方退出或被同 ID 新实例接管时，Atlas 也会清理旧通道。
 
-因此，`ConnectCapability` 建立的是可观测的连接记录并发放端点，不是数据代理、消息总线或网络隧道。详细字段与诊断命令见 [Atlas 能力目录](atlas.md)。
+`ConnectCapability` 用于分配端点和记录连接。业务数据由消费方和提供方直接传输。详细字段与诊断命令见 [Atlas 能力目录](atlas.md)。
 
 ## 用户任务的调用链
 

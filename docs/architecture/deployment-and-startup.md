@@ -51,11 +51,12 @@ rbnx build -f robonix_manifest.yaml
 `rbnx boot` 按下面的固定顺序启动部署清单中声明的内置二进制：
 
 1. Atlas
-2. Executor
-3. Soma
-4. Vitals
-5. Pilot
-6. Liaison
+2. Chronos（可选，部署清单声明 `system.chronos` 时启动；配置见[时间服务使用指南](../components/chronos.md)）
+3. Executor
+4. Soma
+5. Vitals
+6. Pilot
+7. Liaison
 
 每个内置系统块都会整体编码为 `--config-json`；当前二进制仍单独读取的字段（例如 `listen`、Atlas 地址和 Pilot 的 VLM 配置）还会转换为对应命令行参数。监听端口已被占用或 Pilot 必填参数为空时，`rbnx boot` 会在启动该组件前失败，避免连接到遗留进程。
 
@@ -161,6 +162,8 @@ system:
 
 `manifest` 选择 Scene 的目标软件包清单；`config` 在 `CMD_INIT` 中送到 Scene。旧的扁平 `system.scene` 字段和 `RBNX_CONFIG_FILE` 只用于既有部署迁移，并会输出弃用提示。
 
+模型端点走环境变量或组件配置，并多了一层可选的模型目录。没有目录时，Scene、memgraph 和 memsearch 读取 `VLM_*`（memgraph 的 LLM 检索优先 `MEMGRAPH_LLM_*`）；Pilot 使用 `system.pilot.vlm` 或 `ROBONIX_VLM_*`；VLM Verifier 使用自己的 `vlm` 块。配置了 `model_catalog:`、`~/.robonix/models.yaml`（若存在）或 `ROBONIX_LLM_CATALOG` 后，`rbnx boot` 先校验目录、解析 Pilot 目标，再把目录路径和所需的 `api_key_env` 变量名传给各组件；显式设置端点的组件仍然优先使用自己的配置。
+
 Scene 默认以 `0.0.0.0` 提供 Web 管理界面；只需本机操作时设置 `SCENE_WEB_HOST=127.0.0.1`。每次启动默认建立新的实时对象会话：对象只有在地图界面执行 Save 时随地图快照持久化，并在 Load 对应地图时恢复；只有显式设置 `SCENE_RESTORE_ON_START` 才会在启动时热恢复旧对象。不要把一次进程重启误认为已经清空保存过的地图快照。
 
 ## 日志与状态
@@ -189,6 +192,14 @@ rbnx logs -t mapping -t nav2 -l info -f
 ```
 
 每次 `rbnx boot` 会清空本次日志目录中已有的 `*.log`；需要保留故障现场时，应在下一次启动前复制该目录。
+
+模型用量记录写在另一个目录：
+
+```text
+<deploy>/rbnx-boot/llm-metrics/
+```
+
+`rbnx boot` 创建该目录并通过 `ROBONIX_LLM_METRICS_DIR` 传给各组件，每次模型调用追加一行 JSONL 记录。它不随日志清理，`rbnx clean -f` 默认保留，加 `--llm-metrics` 才删除。自定义目录的清理规则见[开发者指南第 13 节](../developer-guide.md#13-构建启动与停止)。在部署目录运行 `rbnx llm-usage` 可按消费者、操作、端点和模型汇总。
 
 普通模式使用可回写的启动动画。需要在启动终端实时查看逐行状态时使用：
 

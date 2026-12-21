@@ -63,11 +63,14 @@ source-check:
 	  test "$$actual" = "$$expected" || { echo "Robonix source is at $$actual, expected $$expected"; exit 2; }; \
 	  test -z "$$(git -C "$(ROBONIX_SOURCE)" status --porcelain)" || { echo 'ROBONIX_SOURCE must be a clean checkout'; exit 2; }
 
+# grpcio, grpcio-tools and protobuf come pinned through robonix-api[codegen];
+# a separate grpcio-tools install takes the latest and emits gencode the
+# runtime cannot load.
 api-install: source-check
 	$(PYTHON) -m venv .venv-api
 	.venv-api/bin/python -m pip install --upgrade pip
-	.venv-api/bin/python -m pip install sphinx furo numpy grpcio grpcio-tools protobuf pyyaml
-	.venv-api/bin/python -m pip install "$(ROBONIX_SOURCE)/pylib/robonix-api"
+	.venv-api/bin/python -m pip install sphinx furo numpy pyyaml httpx pillow
+	.venv-api/bin/python -m pip install "$(ROBONIX_SOURCE)/pylib/robonix-api[codegen]"
 
 api-rust: source-check
 	CARGO_TARGET_DIR="$(API_CARGO_TARGET_DIR)" cargo doc --manifest-path "$(ROBONIX_SOURCE)/Cargo.toml" --locked --no-deps --workspace
@@ -89,7 +92,7 @@ api-python: source-check
 	  mkdir -p "$$scratch/scene"; \
 	  cp "$(ROBONIX_SOURCE)/system/scene/package_manifest.yaml" "$$scratch/scene/package_manifest.yaml"; \
 	  api_python_dir=$$(cd "$$(dirname "$(API_PYTHON)")" && pwd); \
-	  PATH="$$api_python_dir:$$PATH" "$$rbnx" codegen -p "$$scratch/scene" --mcp --out-dir "$$scratch/codegen"; \
+	  RBNX_CODEGEN_PYTHON="$$(command -v "$(API_PYTHON)")" PATH="$$api_python_dir:$$PATH" "$$rbnx" codegen -p "$$scratch/scene" --mcp --out-dir "$$scratch/codegen"; \
 	  rm -rf build/api/python; \
 	  mkdir -p build/api/python; \
 	  ROBONIX_SPHINX_MOCKS="$(SPHINX_MOCKS)" \

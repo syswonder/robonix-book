@@ -72,12 +72,12 @@ Atlas 会检查 `(transport, endpoint)` 冲突。ROS 2 访问地址可由 Atlas 
 
 ```text
 ConnectCapability(consumer_id, provider_id, contract_id, transport)
-  -> channel_id + endpoint + transport params
+  -> channel_id + endpoint + params + time_descriptor
 ```
 
 Atlas 记录这条消费者到提供方的边，并把可连接的访问地址返回给消费者。随后消费者直接建立 gRPC、ROS 2 或 MCP 连接；数据不会经过 Atlas。
 
-使用结束后调用 `DisconnectCapability(channel_id)`。该操作是幂等的。提供方注销、心跳超时或同 ID 接管时，Atlas 会自动清除指向旧提供方的通道。
+`connect_channel(...)` 是客户端方法。Python 客户端通过 `QueryContract` 读取能力约定描述，并通过 `Query` 查找异步调用的 `/status` 和 `/cancel`。获取访问端点使用的 RPC 为 `ConnectCapability`。使用结束后调用 `DisconnectCapability(channel_id)` 释放通道。该操作是幂等的。提供方注销、心跳超时或同 ID 接管时，Atlas 会清除指向旧提供方的通道。
 
 ## 命名空间诊断
 
