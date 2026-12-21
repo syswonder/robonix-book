@@ -398,18 +398,154 @@ docker inspect <容器名> --format '{{.State.OOMKilled}}'
 - [MobileSAM](https://github.com/ChaoningZhang/MobileSAM)，负责由检测框生成掩码。
 - [OpenCLIP](https://github.com/mlfoundations/open_clip)，`ViT-B-32` 权重，负责掩码特征编码。
 
-本页的实测数字来自 x86 工作站上的 Webots 仿真部署，硬件配置见「硬件要求」一节。
+上文的感知性能数据来自 x86 工作站上的 Webots 仿真部署，硬件配置见「硬件要求」一节。
 
 
 ## 室内外统一地图界面
 
-Scene 使用同一个地址和端口，左上角“室内 / 室外”只切换页面和地图库筛选，点击地图的“加载”才改变当前地图。`/outdoor` 提供查看、采集、合并和规划四种操作；缩放和拖动视野会保留。它显示实际采集的二维路网，平地和楼梯用不同颜色，差分解路段以黄色提示。
+室内和室外共用 Scene 的地址和端口。左上角的页签切换视图和地图库筛选，加载地图才会切换当前地图。室内仍用占据栅格和室内导航接口。室外使用实测路网，Scene 保存地点和区域，建图服务保存道路和采集记录。
 
-部署时在 Scene 的 `map_providers` 中明确填写 `indoor` 和 `outdoor` 服务实例；没有运行的服务不要填写。地图 ID 在两个服务之间须不同，Scene 会拒绝同名歧义。采集进行中不能切换当前地图。查看类型与已加载地图不同的时候，不会把当前位置画到另一张地图上。
+在 `system.scene.config.map_providers` 中只填写已部署的 `indoor` 和 `outdoor` 实例。两个服务的地图 ID 不能重名。录制或暂停期间须先结束采集才能切换地图。切换视图后若当前地图属于另一类型，页面不会把机器人画在错误的地图上。
 
-室外地图、采集记录和全局规划由 `service-map-outdoor-rbnx` 保存与提供；地点、区域由 Scene 保存。室外加载按地图 ID 和内容版本等待路网，不等待室内栅格；固定经纬度原点的路网加载不表示完成 SLAM 重定位。补采保存新 ID，保留旧版，并继承同原点的标注。
+### 室外建图、定位与导航 {/* #outdoor-navigation */}
 
-原生 ROS 环境可选择 Scene 的 `package_manifest.annotate-native.yaml`，执行 `scripts/build_annotate.sh` 构建轻量人工标注配置，无需视觉模型。网页仍使用 Scene 的同一套服务。室内栅格目标工具不适用于室外路线；本轮室外界面只有路线预览，自动行走与切步态另行对接导航执行服务。
+本节面向已完成传感器安装和底盘标定的 Ranger Mini V3 部署者。目标是在 Scene 录制一张可重复加载的路网，用地图上的地点预览路线，并能执行或取消任务。
 
+:::info[版本范围]
+室外接口以 [Robonix PR #364](https://github.com/syswonder/robonix/pull/364) 的[合并提交 `dd8a23bd`](https://github.com/syswonder/robonix/tree/dd8a23bd8d43386b12e7e2d0d62e5e67c3d88368) 为准。手册的[生成参考](../reference/index.md) 固定在 `223675d9`，未收录下文列出的 GNSS 和指南针接口。以下实例名、话题和路径来自 Ranger Mini V3 的 ROS 2 Humble 部署。其他部署请按整机清单核对，并使用与室外接口匹配的消息绑定。
+:::
 
-室内和室外都可使用 Camera 与日志，页面跳转保留当前标签；室外菜单不显示室内专用的 3D/2D 入口。Camera 默认复用 Atlas/ROS 图像输入。如果山猫已有四路相机网页服务，可在 Scene 配置 `camera_viewer_port: 8080`，经 Scene 同一端口查看前后左右相机及调整画质，无需再转发相机端口。这是显式配置的兼容输入，不会启动相机驱动或视觉识别模型。
+| 服务 | 在室外流程中的职责 | 双语说明 |
+| --- | --- | --- |
+| 室外建图 | 记录实测路线，保存和加载路网，返回参考路线和地图身份 | [中文](https://github.com/syswonder/service-map-outdoor-rbnx/blob/8ba1f9ecb0f1dd98883f6daa609d98393ca6a94c/README.zh-CN.md) · [English](https://github.com/syswonder/service-map-outdoor-rbnx/blob/8ba1f9ecb0f1dd98883f6daa609d98393ca6a94c/README.md) |
+| 室外定位 | 融合全球导航卫星系统（GNSS）与惯性测量单元（IMU）的数据，发布里程计、地图位姿、TF 和采集或导航就绪状态 | [中文](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/README.zh-CN.md) · [English](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/README.md) |
+| 室外导航 | 接收参考路线，用 Nav2 局部规划和避障，并通过速度守卫向底盘发送指令 | [中文](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/README.zh-CN.md) · [English](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/README.md) |
+
+#### 核对启动入口和传感器
+
+准备 Ubuntu 22.04、ROS 2 Humble、Nav2 以及与该提交匹配的能力约定和消息绑定。核对 [G70 的 GNSS 数据](../interface-catalog/primitive/gnss.md) 和 [WIT 九轴 IMU 的输出](../interface-catalog/primitive/imu.md#outdoor-heading)。使用本机测量的天线偏移、IMU 安装旋转和磁偏角。
+
+整机清单的 `service` 各项通过 `path` 指向软件包。三个包的 `package_manifest.yaml` 均以 `bash scripts/start.sh` 启动。下表给出示例清单的实例名，参数均写在相应实例的 `config` 下。
+
+| 实例与入口模块 | 需要核对的配置 | 可观察的结果 |
+| --- | --- | --- |
+| `localization_outdoor` · `localization_outdoor.atlas_bridge` | `provider_ids.gnss: g70_gnss`、`provider_ids.imu: wit_imu`。首次采集使用固定 `origin` 和 `require_map_reference: false`。 | 里程计、车体位姿和就绪状态分别发布到 `/localization/odom`、`/localization/pose`、`/localization/status`。 |
+| `outdoor_mapping` · `outdoor_mapping.main` | `locomotion_mode: wheeled`、`reference_point: base_link`、`seed_example_map: false`。将 `gnss_provider_id` 设为 `g70_gnss`，`localization_provider_id` 设为 `localization_outdoor`。 | `origin_wgs84` 的经纬度须与定位的 `origin` 一致。服务记录已补偿天线偏移的车体轨迹，在 `/robonix/outdoor_map/lifecycle` 发布地图切换事件。 |
+| `outdoor_execution` · `outdoor_nav.atlas_bridge` | `provider_ids.cloud: mid360_lidar`、`provider_ids.localization: localization_outdoor`，`params_file` 指向部署侧的 Nav2 参数文件。 | 该部署从 `/scanner/cloud` 取得点云，使用 `/outdoor/tf` 和 `/tf_static`，经速度守卫从 `velocity_output_topic` 指定的 `/cmd_vel` 向底盘输出。 |
+
+示例部署为 Scene 指定了 `package_manifest.scene-outdoor.yaml`，构建和启动入口分别为 `bash scripts/build_annotate.sh`、`bash scripts/start_annotate.sh`。部署环境须能导入 `outdoor_nav.scene`。检查 `system.scene.config` 中的以下配置。
+
+- `map_providers.outdoor` 与 `observations` 中 `outdoor_map_lifecycle` 的 `provider_id` 都填 `outdoor_mapping`。生命周期能力为 `robonix/service/map/lifecycle`。
+- `outdoor_navigation.run_dir` 指向 Scene 可写的绝对目录。`localization_config_path` 指向定位实例的运行时 `config.json`，供加载地图时绑定使用。
+- `outdoor_navigation.navigation_http_url` 在该部署中为 `http://127.0.0.1:19975`，对应导航的 `http_port`，用于读取代价地图和点云。导航任务通过服务接口提交。`execution_enabled` 默认关闭，预览时可保持关闭。
+
+:::warning[启动前确认运动条件]
+在隔离且清空的场地测试，确认急停可用、限速和车体轮廓正确，底盘速度话题只有预期的控制源。仅在获授权的实车部署中启用 Scene 的 `outdoor_navigation.execution_enabled` 和导航的 `policy.motion_enabled`。仅预览时保持两项关闭。页面取消不能替代急停。
+:::
+
+#### 构建并检查就绪状态
+
+在包含 `robonix_manifest.yaml` 的整机部署目录中构建软件包。
+
+```bash
+rbnx build -f robonix_manifest.yaml
+```
+
+确认三个室外服务和 Scene 均构建成功后，在同一目录启动部署。
+
+```bash
+rbnx boot -f robonix_manifest.yaml
+```
+
+启动后，打开 `http://ROBOT_IP:50107/outdoor`。将 `ROBOT_IP` 替换为机器人的可达地址，端口以 `web_port` 为准。页面应显示室外地图工具。采集前核对车头方向、定位质量和采集就绪状态。动态变换 `map → odom → base_link` 应由一个定位实例发布。
+
+#### 验证 IMU 指南针和地图航向 {/* #outdoor-compass */}
+
+在隔离场地保持车体静止，保持 Scene 执行和导航运动开关关闭。选一个可独立确认车头方向的位置，避开明显的磁干扰源。安装位置受电机或磁性材料影响时，按所用型号的说明检查磁场，再复核整机上的读数。[WitMotion 磁干扰说明](https://witmotion-sensor.com/pages/faq)
+
+1. 核对 `localization_outdoor.config.provider_ids.imu` 指向 WIT 实例。在示例部署中，`/wit_10axis/compass` 提供设备参考航向和采样时间，适合检查驱动读数。该版本的 `legacy` 定位从同一原语的 IMU 姿态读取绝对航向，另从角速度和状态话题读取陀螺仪及设备状态。两种航向的参考系见 [九轴 IMU 航向](../interface-catalog/primitive/imu.md#outdoor-heading)。
+2. 在定位清单的 `config.imu` 下填写 `base_from_imu_rotation` 和 `magnetic_declination_rad`。前者是从 IMU 坐标系到 `base_link` 的三阶旋转矩阵，后者以弧度表示，服务从安装换算后的偏航角减去该值。分别验证安装方向和北向参考后，再填写对应的 `mounting_confirmed` 和 `reference_confirmed`。
+3. 查看 `/localization/status` 中的 `heading.ready`、`heading.angle_age_s` 和 `heading.body_yaw_enu_rad`。地图航向采用东、北、天（ENU）坐标系，车头朝东约为 0，朝北约为 π/2。把地图箭头与实际车头对照。航向未就绪时先查 IMU 姿态、状态和时间戳，方向明显错误时先复核安装旋转、设备参考和磁偏角。确认 `capture_ready` 后再开始采集。
+
+示例使用 `estimator_mode: legacy` 和默认的 `imu.course_heading: false`。在本文引用的定位版本 `7a72f8ee` 中，设为 `true` 会在启动时用 IMU 航向对准，随后通过陀螺仪传播航向，并在符合条件时用 RTK 地速方向辅助纠偏。使用前应核对部署实际检出的定位版本。[定位源码与航向模式](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/README.zh-CN.md)
+
+#### 设置关键参数 {/* #outdoor-parameters */}
+
+整机清单按服务实例分别配置。以下默认值来自本节列出的源码版本。单位为米、秒和弧度，后缀为 `_deg` 的字段使用度。
+
+| 实例 | 字段 | 默认值或配置要求 | 调整后的影响 |
+| --- | --- | --- | --- |
+| 定位 | `origin`、`antenna_xy_m` | 固定 WGS84 经纬度必填，天线偏移默认 `[0.0, 0.0]`，按实测填写 | 定位与建图需使用同一原点。偏移量用 `base_link` 坐标表示，从车体原点指向 GNSS 天线。 |
+| 定位 | `imu.timeout_s`、`imu.yaw_std_deg` | `3.0` 秒、`20.0` 度 | 分别限制 IMU 样本的新鲜度，并声明航向观测的不确定度。 |
+| 建图 | `reference_point`、`origin_wgs84` | 通用默认点为 `gnss_antenna`，本流程设 `base_link` 并填写与定位一致的原点 | 决定路网记录的参考点。复用地图前核对参考点和原点。 |
+| 建图 | `limits.input_timeout_s`、`limits.join_radius_m` | `2.0` 秒、`2.0` 米 | 分别用于采集输入时效和补采合并时的连接半径。调整连接半径后要重新检查路口和相邻道路。 |
+
+[定位配置实现](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/localization_outdoor/configuration.py) · [建图配置实现](https://github.com/syswonder/service-map-outdoor-rbnx/blob/8ba1f9ecb0f1dd98883f6daa609d98393ca6a94c/outdoor_mapping/core.py)
+
+室外导航实例 `outdoor_execution` 在 `config.params_file` 指定部署自有的 Nav2 YAML。相对路径从整机清单所在目录解析。参考 [Nav2 参数文件结构](./navigation.md#文件结构) 组织节点和插件参数，再按下表选择写入位置。
+
+| 参数组 | 写入位置 | 作用 |
+| --- | --- | --- |
+| 控制器和速度平滑器 | Nav2 YAML 的 `controller_server.ros__parameters.FollowPath` 和 `velocity_smoother.ros__parameters` | 选择控制器插件，调整轨迹采样、评分项和平滑器加减速约束。 |
+| 速度与指令超时 | 实例 `config.policy` 的 `max_speed_mps`、`max_angular_speed_rps`、`command_timeout_s` | 此版本从清单向控制器和平滑器写入速度上限，并将指令超时写入平滑器。 |
+| 到达判定 | 实例 `config.policy.fixed_arrival_m`、`float_arrival_m` 以及 Nav2 YAML 的 `goal_checker.xy_goal_tolerance`、`yaw_goal_tolerance` | 前两项是参考路线任务按定位质量使用的到达容差。后两项用于 Nav2 控制器判断路径目标的位置和航向。 |
+| 代价地图与车体尺寸 | 实例 `config.global_grid` 及 `config.policy.footprint_radius_m`、`inflation_padding_m`、`inflation_cost_scaling` | 此版本在启动时根据清单生成代价地图。膨胀半径等于车体半径加膨胀余量。 |
+
+全局传感器代价图默认是原点位于 `(-100, -100)` 的 200×200 米固定网格。需要按车体位置移动窗口时，在 `outdoor_execution.config` 下显式设置 `global_grid`。以下示例使用 20×20 米的滚动窗口。实际选型需核对规划目标与传感器覆盖范围。
+
+```yaml
+global_grid:
+  origin: [-10.0, -10.0]
+  width: 20.0
+  height: 20.0
+  resolution: 0.1
+  rolling: true
+```
+
+加载路网后，在 Scene 预览路线，并核对代价图覆盖范围。启动器将最终配置写入导航运行目录的 `effective_nav2.yaml`。调参后对照该文件确认插件、上限和窗口已生效。[导航配置校验](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/outdoor_nav/configuration.py) · [Nav2 启动参数生成](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/fa9c50d4950f3a503e815e4458b455de2aad8724/outdoor_nav/service.launch.py)
+
+#### 采集、保存和加载路网
+
+新建地图会清空未保存的草稿。补采时，先加载原点和参考点均一致的地图，再用 `开始补采` 代替第 1 步。不要把天线参考地图当作 `base_link` 地图补采。
+
+1. 在 `采集` 中选择 `从头录制新地图`。
+2. 按规划的通行路线人工遥控，观察已记录位置是否增长。需要中断时选 `暂停`，恢复后选 `继续`。暂停或定位丢失可能使轨迹分段。
+3. 点击 `结束采集`，确认已生成草稿。
+4. 在 `合并` 中点击 `生成合并预览`，核对交叉口的连通性和重叠道路的保留方案。
+5. 点击 `应用已确认的合并`，检查合并后的路网。
+6. 使用未占用的地图 ID 点击 `保存新版地图`。建图服务的 `data_dir` 下应出现 `maps/MAP_ID/map.json`，其中 `MAP_ID` 是刚输入的 ID。补采保存为新地图，原地图仍可加载。
+7. 点击 `加载刚保存的地图`。确认路网、当前位置和朝向一致。使用上述定位配置绑定地图后，检查 `require_map_reference` 是否为 `true`，并核对地图 ID、版本和原点。
+
+#### 预览、执行和取消
+
+1. 在 `规划` 中点选已采集道路上的终点，或选择当前地图上的有效命名地点。
+2. 点击 `预览路线`，核对起终点和道路连接。手选起点仅用于预览。执行时 Scene 会从机器人当前位姿重新规划，实际路线可能变化。
+
+仅查看路线时，到此即可。**路线预览无法验证实时避障。** 实车执行前，确认采集已结束、导航已就绪、运动授权有效，并核对传感器数据和代价地图是否随环境变化更新。障碍物未显示或数据停止更新时，不要执行路线。
+
+1. 点击 `执行路线` 并确认。检查任务状态，只有 `succeeded` 表示任务成功。
+2. 如需中止，点击 `取消导航`。确认任务已结束、车体停稳且运动控制已释放，再开始新任务。
+
+#### 排查室外任务
+
+| 现象 | 检查方法 |
+| --- | --- |
+| 收到定位状态但无法采集 | 核对 [GNSS 样本时间和解质量](../interface-catalog/primitive/gnss.md)、安装参数及定位原点。采集参考点为 `base_link` 时，还要确认定位服务已提供车体位姿。 |
+| 地图箭头与车头不一致 | 对照 [IMU 指南针和地图航向](#outdoor-compass) 核对设备参考、安装旋转、磁偏角和姿态数据时效。 |
+| 已加载地图但无法执行 | 核对定位绑定的地图 ID 和版本，再检查建图服务能否返回录制状态。无法确认录制状态时，Scene 会拒绝执行。 |
+| 预览失效 | 预览超过 120 秒、地图切换、版本变化或目标改变后，重新预览并核对路线。 |
+| 执行请求超时 | 先查询当前任务，核对任务 ID 和车体状态，避免重复提交。请求字段见 [Scene 室外接口](../interface-catalog/system/scene.md#outdoor-http)。 |
+
+#### 结束测试
+
+确认采集已结束、需要保留的地图已保存、导航任务已结束且车体停稳后，在整机部署目录中关闭服务。
+
+```bash
+rbnx shutdown -f robonix_manifest.yaml
+```
+
+检查关闭日志，确认受管进程已退出、底盘不再收到运动指令。
+
+#### Pilot 的语义目的地
+
+Scene 可在已加载的室外地图上列出命名地点、区域和道路。选择可用目标后，可以解析参考路线，详见 [室外语义目标](../interface-catalog/system/scene.md#outdoor-semantic-targets)。通过 Pilot 理解自然语言并下发室外语义导航任务的完整链路**尚未经过端到端实车验证**。
