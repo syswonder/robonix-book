@@ -26,7 +26,7 @@ IMU 原语反馈惯性测量（角速度、线加速度、姿态），`topic_out
 
 ## 九轴 IMU 航向 {/* #outdoor-heading */}
 
-[Robonix 提交 `dd8a23bd`](https://github.com/syswonder/robonix/blob/dd8a23bd8d43386b12e7e2d0d62e5e67c3d88368/capabilities/primitive/imu/compass.v1.toml) 为带指南针的 IMU 定义了独立的 `topic_out` 能力 `robonix/primitive/imu/compass`，使用 [`imu/msg/CompassHeading`](https://github.com/syswonder/robonix/blob/dd8a23bd8d43386b12e7e2d0d62e5e67c3d88368/capabilities/lib/imu/msg/CompassHeading.msg)。原有 `robonix/primitive/imu/imu` 仍传输姿态、角速度和线加速度。
+[指南针能力约定](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/primitive/imu/compass.v1.toml) 为带指南针的 IMU 定义了独立的 `topic_out` 能力 `robonix/primitive/imu/compass`，使用 [`imu/msg/CompassHeading`](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/lib/imu/msg/CompassHeading.msg)。原有 `robonix/primitive/imu/imu` 仍传输姿态、角速度和线加速度。
 
 | 字段 | 读取规则 |
 | --- | --- |
@@ -37,4 +37,4 @@ IMU 原语反馈惯性测量（角速度、线加速度、姿态），`topic_out
 
 指南针消费方通过 Atlas 发现 `robonix/primitive/imu/compass`，并在使用读数前检查时间戳、参考类型和坐标系。Ranger 示例中的 WIT 原语向 `/wit_10axis/compass` 发布设备参考航向（`REFERENCE_DEVICE`），航向方差为 `NaN`。需要地理航向的消费方须先确定设备零点与北向的关系。[WIT 指南针发布实现](https://github.com/syswonder/primitive-wit-imu-rbnx/blob/1f86384306d250cb75883e82a4820b5707a031c1/vendor/wit_ros2_imu/node.py#L180-L187)
 
-Ranger 示例使用 `legacy` 定位，`imu.course_heading` 关闭。定位服务通过 `robonix/primitive/imu/` 下的 `imu`、`angular_velocity` 和 `status` 取得输入，示例话题分别是 `/wit_10axis/data`、`/wit_10axis/angular_velocity` 和 `/wit_10axis/status`。车体地图航向的配置和核对步骤见 [IMU 指南针和地图航向](../../components/scene.md#outdoor-compass)。
+Ranger 示例使用 `legacy` 定位，`imu.course_heading` 关闭。定位服务通过 `robonix/primitive/imu/` 下的 `imu`、`angular_velocity` 和 `status` 取得输入，示例话题分别是 `/wit_10axis/data`、`/wit_10axis/angular_velocity` 和 `/wit_10axis/status`。其中 `angular_velocity` 和 `status` 由 [WIT 软件包清单](https://github.com/syswonder/primitive-wit-imu-rbnx/blob/1f86384306d250cb75883e82a4820b5707a031c1/package_manifest.namespace-driver.yaml)提供。车体地图航向的配置和核对步骤见 [IMU 指南针和地图航向](../../components/scene.md#outdoor-compass)。

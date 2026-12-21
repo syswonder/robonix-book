@@ -37,13 +37,15 @@ Scene 启动时优先读取 Mapping 发布并保持的 `robonix/service/map/life
 
 ### 地图与房间标记的界面语义
 
-一张空间地图只写入一次，此后地图文件本身不可变。对同一 `map_id` 再次 Save 会返回 409 并附带指引：要编辑该地图的房间和对象，以定位模式 Load 它；要重建地图文件，先删除该地图再重新保存。房间标记是用户资产。地图重建（`generation` 提升）不删除它们，只标为过期，界面上以黄色显示并出现“map was rebuilt — review stale rooms”横幅。用户对每个过期标记点击“Still valid”确认仍有效即可清除 stale，也可以重新绘制。
+室内空间地图只写入一次，此后地图文件本身不可变。对同一 `map_id` 再次 Save 会返回 409 并附带指引：要编辑该地图的房间和对象，以定位模式 Load 它；要重建地图文件，先删除该地图再重新保存。房间标记是用户资产。地图重建（`generation` 提升）不删除它们，只标为过期，界面上以黄色显示并出现“map was rebuilt — review stale rooms”横幅。用户对每个过期标记点击“Still valid”确认仍有效即可清除 stale，也可以重新绘制。
 
-Scene Web 管理界面默认绑定 `0.0.0.0`；只允许本机操作时设置 `SCENE_WEB_HOST=127.0.0.1`。
+室外路网保存后也不可覆盖。删除室外地图后原 ID 仍然保留，重新保存需要使用新 ID。
+
+Scene Web 管理界面没有内置鉴权。部署时请核对 `system.scene.config.web_host` 和 `SCENE_WEB_HOST`，只允许本机操作时将监听地址设为 `127.0.0.1`。
 
 ## 室外页面请求 {/* #outdoor-http */}
 
-以下接口对应 [Robonix 提交 `dd8a23bd` 的 Scene 实现](https://github.com/syswonder/robonix/blob/dd8a23bd8d43386b12e7e2d0d62e5e67c3d88368/system/scene/scene_service/outdoor.py)。表中的操作由 [室外页面](../../components/scene.md#outdoor-navigation) 发出，使用 HTTP `POST` 和 JSON 请求体。页面通过 `GET /api/outdoor/state` 读取状态。
+以下接口对应 [Scene 室外页面实现](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/system/scene/scene_service/outdoor.py)。表中的操作由 [室外页面](../../components/scene.md#outdoor-navigation) 发出，使用 HTTP `POST` 和 JSON 请求体。页面通过 `GET /api/outdoor/state` 读取状态。
 
 | 路径 | 参数与结果 |
 | --- | --- |
@@ -58,11 +60,11 @@ Scene Web 管理界面默认绑定 `0.0.0.0`；只允许本机操作时设置 `S
 
 ## 室外语义目标 {/* #outdoor-semantic-targets */}
 
-在Robonix 提交 `dd8a23bd` 中，Scene 通过模型上下文协议（MCP） 提供以下能力，均以已加载的室外地图为准。
+Scene 通过模型上下文协议（MCP）提供以下能力，均以已加载的室外地图为准。
 
 | 能力约定 ID | 输入与结果 |
 | --- | --- |
 | `robonix/system/scene/list_outdoor_targets` | 返回 `map_id`、`map_version` 和 `targets`。从命名地点、区域和道路中选择 `enabled` 为真的目标，读取 `target_id`。 |
 | `robonix/system/scene/resolve_outdoor_target` | 传入上述 `map_id`、`map_version` 与 `target_id`。成功时返回 `execution_json`。若地图已切换或版本变化，须重新列出目标。 |
 
-解析目标不会启动运动。调用方将 `execution_json` 原样作为 [`robonix/service/navigation_outdoor/follow_reference`](https://github.com/syswonder/robonix/blob/dd8a23bd8d43386b12e7e2d0d62e5e67c3d88368/capabilities/service/navigation_outdoor/follow_reference.v1.toml) 的 `request_json`。Executor 通过 `follow_reference/status` 跟踪执行，通过 `follow_reference/cancel` 取消任务。Pilot 下发室外语义导航的端到端实车链路尚未验证。
+解析目标不会启动运动。调用方将 `execution_json` 原样作为 [`robonix/service/navigation_outdoor/follow_reference`](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/service/navigation_outdoor/follow_reference.v1.toml) 的 `request_json`。Executor 通过 `follow_reference/status` 跟踪执行，通过 `follow_reference/cancel` 取消任务。Pilot 下发室外语义导航的端到端实车链路尚未验证。
