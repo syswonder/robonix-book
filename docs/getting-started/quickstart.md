@@ -233,6 +233,10 @@ Scene 调试页默认位于 [http://127.0.0.1:50107/](http://127.0.0.1:50107/)�
 
 ## 6. 提交第一条任务
 
+:::danger[重启后，机器人可能意外运动]
+Pilot 进程或主机重启后，如果沿用旧会话，下方的提问也可能触发上次未完成的动作。请在仿真中练习。连接真机时，先禁用运动并新建会话，确认旧任务已停止、运动范围内无人后再启用运动。详见 [Pilot #408](https://github.com/syswonder/robonix/issues/408)。
+:::
+
 保持终端 1 和终端 2 运行，在终端 3 检查注册状态：
 
 ```bash
@@ -252,7 +256,7 @@ rbnx chat
 What can you see in front of the robot?
 ```
 
-这句只读相机。Pilot 调用场景服务的能力，回答里应当出现房间里的物体。
+这句用于查询相机画面。Pilot 调用场景服务的能力，回答里应当出现房间里的物体。
 
 ```text
 Explore the current room and report what you find.
@@ -268,7 +272,7 @@ Explore the current room and report what you find.
 What tasks are currently running?
 ```
 
-这句查执行状态，不下发新动作。
+这句用于查询任务的执行状态。
 
 界面顶部会打印本次可用的按键：
 

@@ -222,6 +222,10 @@ robonix-client --robot-host 192.168.1.50
 
 ### 在 Chat 发送任务
 
+:::danger[重启后，机器人可能意外运动]
+Pilot 进程或主机重启后，向旧会话发送普通问题也可能触发上次未完成的动作。操作真机时，请先禁用运动，在 Chat 中新建会话。确认旧任务已停止、运动范围内无人后，再启用运动。详见 [Pilot #408](https://github.com/syswonder/robonix/issues/408)。
+:::
+
 输入“目前有哪些能力？”并点击 `Send`。执行中按钮变为 `Steer`，此时发送的内容用于调整当前任务。点击 `Stop task` 请求停止当前会话的任务。
 
 ![Chat 右上角打开的 Display Panel，含 RTDL Forest、Executor 和 Event Log](/img/ui/cl-chat-panel.webp)
