@@ -44,10 +44,8 @@ rbnx build -f robonix_manifest.yaml
 
 ## 启动阶段
 
-:::danger[重启后，机器人可能意外运动]
-Pilot 进程重启或主机重新开机后，如果客户端沿用原会话 ID，Pilot 可能恢复未完成的任务。此时即使只问一道算术题，也可能触发上次的动作，导致底盘或机械臂突然运动。
-
-操作真机时，先按设备安全规程禁用运动。新建会话，确认旧任务已停止、运动范围内无人后，再启用运动。详见 [Pilot #408](https://github.com/syswonder/robonix/issues/408)。
+:::warning[重启后请新建会话]
+Pilot 进程或主机重启后，继续使用原会话可能触发未完成的动作。操作真机时，请先禁用运动并新建会话。确认旧任务已停止、运动范围内无人后，再启用运动。详见 [Pilot #408](https://github.com/syswonder/robonix/issues/408)。
 :::
 
 当前启动顺序由 `rbnx` 与 Soma 共同完成。
