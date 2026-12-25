@@ -68,12 +68,30 @@ rbnx doctor --online
 </TabItem>
 </Tabs>
 
+### 预构建镜像如何工作（x86_64 / ARM64 / Jetson JetPack）
+
+Robonix 采用 **「重运行时环境打包进镜像，业务源码与生成桩挂载运行」** 的分层机制：
+
+- **镜像只包含重量级底座**：ROS 2 Humble、Nav2、RTAB-Map / `slam_toolbox`、PyTorch / FastSAM / MobileCLIP / YOLO 权重、Rerun Web Viewer 与 Webots 仿真环境，统一由公开仓库 [`robonix-os/robonix-images`](https://github.com/robonix-os/robonix-images) 自动构建发布至 `ghcr.io/robonix-os/robonix-*`。
+- **代码热挂载，改代码不用重打镜像**：`rbnx boot` 启动各容器时会将本地仓库目录与 `rbnx codegen` 生成的 proto/MCP 桩代码 bind-mount 到容器内。平时修改 Python/配置/契约只需 2 秒 `rbnx codegen`，无需重编镜像；只有改动 `Dockerfile` 或需定制底层依赖时，才设置 `RBNX_BUILD_FROM_SOURCE=1` 走本地构建。
+- **自动按架构选 Tag 并走国内高速镜像链**：`rbnx pull-images` 与各包 `build.sh` / `sim/start.sh` 会自动探测本机架构（x86_64 → `dev-amd64`；通用 ARM64 → `dev-arm64`；Jetson JetPack 的建图服务 → `dev-jetpack-arm64`），依次通过 **`ghcr.nju.edu.cn`（南大镜像）→ `ghcr.m.daocloud.io` → `ghcr.io`** 匿名拉取并自动打上本地标签；拉取失败时自动平滑回退到本地 `docker build`。
+- **多镜像容错（不依赖单一 GitHub 代理）**：克隆仓库、初始化子模块、拉取 Webots 场景种子与权重时，默认按 `ROBONIX_GH_MIRRORS`（`gh-proxy.com` → `hk.gh-proxy.com` → `ghfast.top` → GitHub 直连）顺序快速回退，单点代理抖动不会卡死构建。
+
+| 镜像短名 | 预构建镜像（`ghcr.io/robonix-os/`） | 支持架构 / Tag | 对应本地标签 |
+| --- | --- | --- | --- |
+| `webots-sim` | `robonix-webots-sim` | `dev-amd64`（PC 仿真） | `robonix_tiago_sim-sim:latest` |
+| `mapping` | `robonix-mapping` | `dev-amd64`、`dev-arm64`、`dev-jetpack-arm64` | `robonix-mapping:latest` |
+| `nav2` | `robonix-nav2` | `dev-amd64`、`dev-arm64` | `robonix-nav2:latest` |
+| `explore` | `robonix-explore` | `dev-amd64`、`dev-arm64` | `robonix-explore:latest` |
+| `scene` | `robonix-scene` | `dev-amd64` | `robonix-scene:latest` |
+| `scene-dualmap` | `robonix-scene-dualmap` | `dev-amd64`（含 DualMap 权重） | `robonix-scene-dualmap:latest` |
+
 ### 常用维护命令
 
 | 命令 | 作用 |
 | --- | --- |
-| `rbnx doctor --online` | 一键排查工具链、旧二进制遮蔽（`~/.cargo/bin` vs `target/release`）、Docker/GPU、磁盘、大模型配置与国内镜像连通性 |
-| `rbnx pull-images` | 通过国内 GHCR 镜像（`ghcr.m.daocloud.io` → `ghcr.nju.edu.cn` → `ghcr.io`）批量拉取并标记预构建镜像 |
+| `rbnx doctor --online` | 一键排查工具链、旧二进制遮蔽（`~/.cargo/bin` vs `target/release`）、Docker/GPU/JetPack、磁盘、大模型配置与国内镜像连通性 |
+| `rbnx pull-images` | 按当前架构通过国内 GHCR 镜像（`ghcr.nju.edu.cn` → `ghcr.m.daocloud.io` → `ghcr.io`）批量拉取并标记预构建镜像 |
 | `rbnx pull-images --only mapping,nav2,explore` | 仅拉取指定服务的预构建镜像 |
 | `RBNX_BUILD_FROM_SOURCE=1 rbnx build` | 跳过预构建镜像，强制从本地 Dockerfile 重新构建 |
 
@@ -192,7 +210,7 @@ cd robots/pal-tiago/deploy/webots
 rbnx build
 ```
 
-构建读取 `robots/pal-tiago/deploy/webots/robonix_manifest.yaml`，直接复用主仓库内置的建图（`services/mapping`）、导航（`services/navigation`）、探索（`skills/explore`）、Client Gateway（`services/client_gateway`）与 Scene（`system/scene`）。默认自动通过国内镜像优先拉取预构建 Docker 镜像（`ghcr.m.daocloud.io` / `ghcr.nju.edu.cn` → `ghcr.io`），无需本地耗时 20 分钟冷编译；如需强制从源码重编，设置 `RBNX_BUILD_FROM_SOURCE=1`。
+构建读取 `robots/pal-tiago/deploy/webots/robonix_manifest.yaml`，直接复用主仓库内置的建图（`services/mapping`）、导航（`services/navigation`）、探索（`skills/explore`）、Client Gateway（`services/client_gateway`）与 Scene（`system/scene`）。默认自动通过国内镜像优先拉取预构建 Docker 镜像（`ghcr.nju.edu.cn` → `ghcr.m.daocloud.io` → `ghcr.io`，命名空间 `robonix-os`），无需本地耗时 20 分钟冷编译；如需强制从源码重编，设置 `RBNX_BUILD_FROM_SOURCE=1`。
 
 第一次构建时间主要取决于容器镜像、模型下载、网络和 CPU。不要把冷启动时间与复用缓存后的启动时间混为一谈。
 
