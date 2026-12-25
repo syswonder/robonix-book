@@ -46,6 +46,31 @@ Executor 将能力约定、调用参数和身份信息交给 Sentinel 判定。�
 
 Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 Soma 进程的启动配置。当前实现只强制要求可读取的 `urdf.path` 和非空 `robot.id`；若声明 `robot.footprint`，还会校验它能形成包围本体原点的有限多边形。部件树、提供方 ID、能力路径、尺寸和描述等字段会作为原始 YAML 保留，但不会被 Soma 逐项验证。完整的编写规则与示例见[机器人本体接入指南](../integration-guide/vendor-onboarding.md#32-创建-somayaml)，`system.soma` 的进程配置和自动注入规则见[系统部署与启动流程](deployment-and-startup.md#soma-sidecar-与进程配置)。
 
+## 主仓库目录与组织结构（Robonix 1.2）
+
+自 Robonix 1.2 起，`syswonder/robonix` 主仓库采用统一的 Monorepo 结构，同时托管操作系统核心运行时、标准能力契约、以及官方维护的内置原语、服务、技能和参考本体部署：
+
+```text
+robonix/
+├── system/          # 核心运行时（atlas / executor / pilot / liaison / soma / scene / chronos / vitals / keystone / sentinel / scribe）
+├── capabilities/    # 标准能力契约（*.v1.toml）与共享 ROS 2 / Protobuf IDL（capabilities/lib/）
+├── pylib/           # Python 运行时 SDK（robonix-api）
+├── tools/           # 命令行与代码生成工具（rbnx / robonix-codegen）
+├── primitives/      # 官方内置硬件与基础原语，按接口族分目录：
+│                    #   arm/ audio/ camera/ chassis/ description/ gnss/ gripper/ hand/ health/ imu/ lidar/ plc/
+├── services/        # 官方内置通用服务（navigation / navigation_outdoor / mapping_outdoor / localization_outdoor /
+│                    #   arm_manipulation / grasp_planning / speech / voiceprint / memory / client_gateway / verifier/*）
+├── skills/          # 官方内置通用技能（explore / pick）
+├── robots/          # 官方参考整机与仿真部署清单（含本体私有原语/配置/URDF 引用）
+├── testing/         # 系统集成测试框架与自动化测试套件
+├── examples/        # 独立示例（如 Webots 仿真示例）
+└── scripts/         # 仓库级检查、多架构 CI 自动发现与构建辅助脚本
+```
+
+- **统一路径引用**：部署清单引用主仓库内置包时，统一使用 `path: ${ROBONIX_SOURCE_PATH}/primitives/...`、`path: ${ROBONIX_SOURCE_PATH}/services/...` 或 `path: ${ROBONIX_SOURCE_PATH}/skills/...`，不再通过旧的独立 `syswonder/*-rbnx` 仓库 URL 拉取。
+- **配置规范化**：每个内置原语、服务和技能根目录均维护严格模式的 `config.spec`（`specVersion: 1`），`README.md` 提供一致的 `robonix_manifest.yaml` 部署片段并链接至 `config.spec`。
+- **目录与第三方生态分离**：主仓库内置包由主仓库多架构 Matrix CI 自动扫描构建，并由目录/Hub 直接从主仓库自动发现；第三方厂商与社区独立仓库继续通过 [`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 收录（详见[主仓库内置包与软件包目录](../integration-guide/package-catalog.md)）。
+
 ## 12 个系统组件
 
 下面两表是组件职责、落地形态和源码位置的**架构摘录**，用于说明边界，不是进程启动清单或完整 API 参考。组件之间的 gRPC、MCP 与 ROS 2 连接关系以[运行时通信](runtime-communication.md)和 Atlas 实际发现结果为准。

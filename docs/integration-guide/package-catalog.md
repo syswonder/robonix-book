@@ -1,53 +1,129 @@
-# 软件包目录发布流程
+# 主仓库内置包与软件包目录
 
-## 向目录提交
+## 1. Robonix 1.2 的职责划分
 
-Robonix 社区软件包和整机部署配置不放进 `syswonder/robonix` 主仓库。主仓库只保留核心运行时、内置参考服务和 Webots/Tiago 示例；可复用的原语、服务、技能软件包以及机器人部署仓库通过 [`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 汇总。
+从 Robonix 1.2 开始，官方维护的通用软件包、参考整机部署与第三方社区生态采用清晰的双层组织方式：
 
-软件包目录的人工输入文件是 `syswonder/robonix-package-catalog` 仓库根目录的 [`catalog.yaml`](https://github.com/syswonder/robonix-package-catalog/blob/main/catalog.yaml)。向目录提交时只改这个文件。
+| 归属 | 托管位置 | 在 `robonix_manifest.yaml` 中的引用方式 | 发现与维护方式 |
+| --- | --- | --- | --- |
+| **官方内置原语、服务、技能与参考本体** | [`syswonder/robonix`](https://github.com/syswonder/robonix) 主仓库（`primitives/`、`services/`、`skills/`、`robots/`） | `path: ${ROBONIX_SOURCE_PATH}/<category>/...` | **直接从主仓库自动扫描拉取**，由主仓库多架构 Matrix CI 统一验证；无需在 `catalog.yaml` 中手工逐条登记 |
+| **第三方与社区软件包 / 本体部署** | 外部独立 Git 仓库（厂商或社区维护） | `url: https://github.com/<org>/<repo>` + `branch:` | 在 [`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 的 `catalog.yaml` 中登记 `name` + `repo` |
 
-普通软件包写在 `packages:` 下：
+这一调整带来两点核心变化：
+
+1. **主仓库是官方内置包的单一事实来源**：`syswonder/robonix` 内的所有 `primitives/`、`services/`、`skills/` 和 `robots/` 随核心运行时和标准能力契约同仓演进，避免跨仓库接口漂移；大型二进制模型/三维网格通过 **Robonix Hub 资产库**外置托管，不提交进 Git。
+2. **`catalog.yaml` 聚焦第三方生态**：对于已迁入 `syswonder/robonix` 主仓库的原语、服务、技能与参考本体，目录工具与 Hub 直接从主仓库自动扫描 `package_manifest.yaml`、`robonix_manifest.yaml` 与 `config.spec`，不再在 `catalog.yaml` 里重复维护；第三方厂商与社区独立仓库的登记与校验流程保持不变。
+
+## 2. 主仓库已收录的内置软件包（Robonix 1.2）
+
+以下列表与 `syswonder/robonix` 主仓库当前目录结构一致；每个软件包的配置参数、默认值与约束详见对应目录的 `config.spec`（语法见[软件包与部署清单规范 — `config.spec`](./packaging-spec.md#21-configspec)）。
+
+### 2.1 内置原语（`primitives/`）
+
+| 分类 | 目录路径 | 软件包名 | 说明 |
+| --- | --- | --- | --- |
+| 机械臂 | `primitives/arm/agilex_piper` | `robonix.primitive.agilex.piper.arm` | AgileX Piper 六自由度机械臂（支持 ROS 2 与直连 SDK 后端） |
+| 机械臂 | `primitives/arm/aubo_arcs` | `robonix.primitive.aubo.arcs.arm` | AUBO ARCS 系列六自由度协作机械臂（C3 / i5H / i10H 统一驱动） |
+| 机械臂 | `primitives/arm/beingbeyond_d1` | `robonix.primitive.beingbeyond.d1.arm` | BeingBeyond D1 六自由度机械臂（关节角与笛卡尔位姿控制） |
+| 机械臂 | `primitives/arm/jaka_mini` | `robonix.primitive.jaka.mini.arm_gripper` | JAKA Mini 六自由度机械臂（jkrc TCP 接口及末端 RS-485 通道） |
+| 机械臂 | `primitives/arm/qmzs_arm7aix` | `robonix.primitive.qmzs.arm7aix.arm` | ARM7AIX 七自由度机械臂（U2CAN 串口反馈与控制） |
+| 音频 | `primitives/audio/alsa` | `robonix.primitive.audio.alsa` | ALSA 本地麦克风采集与扬声器播放 |
+| 音频 | `primitives/audio/client_bridge` | `robonix.primitive.audio.client_bridge` | 对接 `robonix-client` 远程麦克风与扬声器的音频桥 |
+| 相机 | `primitives/camera/hikrobot_mv` | `robonix.primitive.hikrobot.mv.camera` | 海康机器人 MV 系列工业相机（图像流与快照） |
+| 相机 | `primitives/camera/orbbec` | `robonix.primitive.orbbec.camera` | 奥比中光 Orbbec RGB-D 统一相机原语（流、快照与标定采集） |
+| 相机 | `primitives/camera/realsense` | `robonix.primitive.intel.realsense.camera` | Intel RealSense RGB-D 相机（ROS 2 封装及直连取图模式） |
+| 相机 | `primitives/camera/rtsp` | `robonix.primitive.deep_robotics.lynx_s10.camera` | 通用 RTSP 网络视频拉流与按需快照相机 |
+| 相机 | `primitives/camera/v4l2` | `robonix.primitive.v4l2` | 通用 V4L2 单目/双目单眼彩色相机快照原语 |
+| 底盘 | `primitives/chassis/agilex_ranger_mini_v3` | `robonix.primitive.agilex.ranger.chassis` | 松灵 AgileX Ranger Mini V3 移动底盘（`ugv_sdk` + `ranger_ros2`） |
+| 底盘 | `primitives/chassis/jaka_lumi` | `robonix.primitive.jaka.lumi.chassis` | 节卡 JAKA Lumi 差速移动底盘（TCP JSON 接口） |
+| 模型描述 | `primitives/description/robot_description` | `robonix.primitive.robot_description` | 从 Soma 读取 URDF 并发布标准 ROS 2 `/robot_description` 与 TF 树 |
+| 卫星定位 | `primitives/gnss/g70` | `robonix.primitive.g70.gnss` | G70 GNSS 定位原语（支持可选 NTRIP RTK 差分） |
+| 夹爪 | `primitives/gripper/jodell_rg` | `robonix.primitive.jodell.rg.gripper` | 钧舵 Jodell RG 系列伺服平行夹爪（RS-485 Modbus） |
+| 夹爪 | `primitives/gripper/tg9801` | `robonix.primitive.jaka.tg9801.gripper` | TG-9801 自适应夹爪（通过 JAKA 末端 RS-485 或扩展 IO 控制） |
+| 灵巧手 | `primitives/hand/linker_o6` | `robonix.primitive.linkerbot.linker_hand_o6.hand` | LinkerHand O6 六自由度灵巧手统一驱动（CAN / RS-485 / JAKA 透传，兼容 D1） |
+| 健康监测 | `primitives/health/linux_sysfs` | `robonix.primitive.health.linux` | Linux 计算节点只读 sysfs 健康遥测 |
+| IMU | `primitives/imu/livox_mid360` | `robonix.primitive.livox.imu` | Livox MID-360 雷达内嵌 IMU 封装 |
+| IMU | `primitives/imu/wit` | `robonix.primitive.wit.imu` | 维特 WIT 串口 IMU（含可选磁力计与气压计） |
+| 激光雷达 | `primitives/lidar/livox_mid360` | `robonix.primitive.livox.lidar` | Livox MID-360 激光雷达（`Livox-SDK2` + `livox_ros_driver2`） |
+| 激光雷达 | `primitives/lidar/lslidar_n10p` | `robonix.primitive.wheeltec.lslidar_n10p.lidar` | 镭神 LSLIDAR N10P 二维激光雷达 |
+| 工业控制 | `primitives/plc/hdu_cass_plc` | `robonix.primitive.hdu.cass.plc` | HDU / CASS 工业控制柜多轴组 RPC 原语 |
+
+### 2.2 内置服务（`services/`）
+
+| 目录路径 | 软件包名 | 说明 |
+| --- | --- | --- |
+| `services/arm_manipulation` | `robonix.service.arm_manipulation` | 硬件无关的机械臂运动规划与实测验证执行 |
+| `services/client_gateway` | `robonix.service.client_gateway` | Robonix Client 网关（Studio Links、感知画面与底盘遥操作转发） |
+| `services/grasp_planning` | `robonix.service.grasp_planning` | 基于标定观测与工位配置的平面抓取候选与放置规划 |
+| `services/localization_outdoor` | `robonix.service.localization.outdoor` | 基于 GNSS 与 IMU 原语契约的室外融合定位 |
+| `services/mapping_outdoor` | `robonix.service.map.outdoor` | 室外 GNSS 路网建图与足式步态标注服务 |
+| `services/memory` | `robonix.service.memgraph` | Memgraph 因果知识图谱（CKG）长期记忆服务 |
+| `services/navigation` | `robonix.service.navigation` | 基于 ROS 2 Nav2 的室内自主导航封装 |
+| `services/navigation_outdoor` | `robonix.service.navigation.outdoor` | 基于参考路线与外部定位的室外 Nav2 导航与避障 |
+| `services/speech` | `robonix.service.speech` | 语音交互服务（流式 ASR、TTS 与唤醒对话） |
+| `services/verifier/scene_verifier` | `robonix.service.scene_verifier` | 基于 Scene 观测的平面导航结果验证器 |
+| `services/verifier/vlm_verifier` | `robonix.service.vlm_verifier` | 基于 RGB 相机与视觉模型的通用任务结果验证器 |
+| `services/voiceprint` | `robonix.service.voiceprint` | 基于 sherpa-onnx CAM++ 的声纹注册与说话人识别 |
+
+> 通用室内建图服务 `services/mapping` 正在主仓迁移收尾阶段，合入后同样遵循 `path: ${ROBONIX_SOURCE_PATH}/services/mapping` 与 `config.spec` 规范。
+
+### 2.3 内置技能（`skills/`）
+
+| 目录路径 | 软件包名 | 说明 |
+| --- | --- | --- |
+| `skills/explore` | `robonix.skill.explore` | 基于前沿点（Frontier）的自主探索技能 |
+| `skills/pick` | `robonix.skill.pick` | 硬件无关的检测—抓取—放置—回位编排技能 |
+
+### 2.4 参考本体部署（`robots/`）
+
+主仓库 `robots/` 收录各硬件平台与仿真环境的标准部署清单模板（含本体私有封装与 `deploy/` 变体）：
+
+- **实体本体**：`agilex-piper-pick`、`agilex-ranger-piper`、`aubo-i10h-b0`、`beingbeyond-d1`、`cyanroot-nianzhu-1y`、`deep-robotics-lynx-s10`、`jaka-lumi-tg9801`、`jaka-mini-o6`、`jaka-mini-tg9801`、`linker-o6-standalone`、`qmzs-arm7aix-o6`、`unitree-go2`、`unitree-go2w`
+- **仿真部署**：`agilex-piper-o6/deploy/mujoco`、`pal-tiago/deploy/webots`、`syswonder-minecraft-bot`
+
+## 3. 向软件包目录提交第三方包
+
+对于托管在 `syswonder/robonix` 主仓库之外的**第三方或社区软件包 / 机器人部署仓库**，仍通过 [`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 根目录的 [`catalog.yaml`](https://github.com/syswonder/robonix-package-catalog/blob/main/catalog.yaml) 登记收录。向目录提交时只需编辑该文件。
+
+第三方普通软件包写在 `packages:` 下：
 
 ```yaml
 packages:
-  - name: robonix.service.mapping
-    repo: https://github.com/syswonder/service-map-rbnx
+  - name: acme.primitive.rover.chassis
+    repo: https://github.com/acme/primitive-acme-rover-chassis-rbnx
 ```
 
-整机部署仓库写在 `robots:` 下：
+第三方整机部署仓库写在 `robots:` 下：
 
 ```yaml
 robots:
-  - name: robonix.robot.agilex.ranger_mini_v3
-    repo: https://github.com/syswonder/robot-agilex-ranger_mini_v3
+  - name: acme.robot.rover
+    repo: https://github.com/acme/robot-acme-rover
 ```
 
 提交步骤：
 
-1. 普通软件包仓库默认分支必须有根目录 `package_manifest.yaml`。
+1. 普通软件包仓库默认分支必须有根目录 `package_manifest.yaml`（推荐附带 `specVersion: 1` 的 `config.spec`）。
 2. 机器人部署仓库默认分支必须有根目录 `robonix_manifest.yaml`。
 3. 在 `syswonder/robonix-package-catalog` 提 PR，只向 `catalog.yaml` 增加一条 `name` + `repo`。
-4. 目录的持续集成检查会通过 GitHub API 读取目标仓库默认分支，不克隆仓库。
-5. 持续集成检查校验元数据、生成静态 API 和页面，并部署 GitHub Pages。
+4. 目录 CI 通过 GitHub API 读取目标仓库默认分支元数据（同时扫描主仓库内置包），生成静态 API 与目录页面。
 
 `catalog.yaml` 不重复写描述、标签、维护者、能力或部署依赖。普通软件包的这些信息来自 `package_manifest.yaml`；机器人部署仓库的这些信息来自 `robonix_manifest.yaml`。
 
-## 普通软件包元数据
+## 4. 软件包元数据要求
 
-普通软件包指原语、服务或技能仓库。仓库根目录必须有 `package_manifest.yaml`，并且 `package.name` 必须与 `catalog.yaml` 里的 `packages[].name` 完全一致。
-
-示例：
+普通软件包指原语、服务或技能。根目录必须有 `package_manifest.yaml`，提交到 `catalog.yaml` 时 `package.name` 必须与 `packages[].name` 完全一致。
 
 ```yaml
 manifestVersion: 1
 
 package:
-  name: robonix.primitive.intel.realsense_d435i.camera
+  name: acme.primitive.rover.chassis
   version: 0.1.0
-  description: Intel RealSense D435i driver wrapper.
-  tags: [primitive, camera, intel, realsense_d435i, rgbd]
+  description: ACME Rover differential-drive chassis driver wrapper.
+  tags: [primitive, chassis, acme, rover]
   maintainers:
-    - wheatfox <wheatfox17@icloud.com>
+    - Alice <alice@acme.example>
   license: Apache-2.0
 
 build: bash scripts/build.sh
@@ -55,158 +131,83 @@ start: bash scripts/start.sh
 stop: bash scripts/stop.sh
 
 capabilities:
-  - name: robonix/primitive/camera/rgb
-    transport: ros2
-  - name: robonix/primitive/camera/depth
+  - name: robonix/primitive/chassis/move
+    transport: [grpc, ros2]
+  - name: robonix/primitive/chassis/odom
     transport: ros2
 ```
 
-这份完整清单对应的最小仓库结构如下；三个脚本都必须以可执行模式提交，`stop.sh` 必须可重复执行：
-
-```text
-.
-├── package_manifest.yaml
-├── camera_driver/
-│   └── main.py
-└── scripts/
-    ├── build.sh
-    ├── start.sh
-    └── stop.sh
-```
-
-如果软件包没有 Driver 关闭之外的额外清理工作，可以同时省略 `stop:` 和 `scripts/stop.sh`。
-
-软件包目录读取以下字段：
+目录校验读取以下字段：
 
 | 字段 | 必填 | 说明 |
-|---|---|---|
-| `package.name` | 是 | 软件包发布名，必须与 `catalog.yaml` 的 `packages[].name` 一致 |
+| --- | --- | --- |
+| `package.name` | 是 | 软件包发布名，必须与目录条目 `name` 一致 |
 | `package.version` | 是 | 软件包版本 |
 | `package.description` | 是 | 一句话说明这个软件包做什么 |
 | `package.license` | 是 | SPDX 许可证标识 |
 | `package.tags` | 是 | 字符串列表，用于页面显示和过滤 |
 | `package.maintainers` | 是 | 字符串列表，每项必须是 `Name <email@domain>` |
-| `capabilities[].name` | 是 | 软件包提供的 Robonix 能力约定 ID；至少有一个属于软件包自身的类型（`robonix/primitive/`、`robonix/service/` 或 `robonix/skill/`），`robonix/lifecycle/driver` 不计入 |
-| `capabilities[].transport` | 是 | 该能力的传输方式：`mcp`、`grpc` 或 `ros2`；同时提供多种时写成列表，例如 `[grpc, mcp]` |
-| `capabilities[].path` | 否 | 软件包内能力约定 TOML 的相对路径 |
+| `capabilities[].name` | 是 | 软件包提供的 Robonix 能力约定 ID；至少有一个属于自身类别（`robonix/primitive/`、`robonix/service/` 或 `robonix/skill/`），`robonix/lifecycle/driver` 不计入 |
+| `capabilities[].transport` | 是 | 传输方式：`mcp`、`grpc` 或 `ros2`；多种传输写成列表，例如 `[grpc, mcp]` |
+| `capabilities[].path` | 否 | 软件包内本地能力约定 TOML 的相对路径 |
 
-新提交或修改的目录条目不满足上表要求时，目录 CI 拒绝合并；已收录的条目只显示警告。
-
-旧软件包清单中的 `package.vendor` 仍可读取，以保证已有软件包能继续构建和启动；运行时会忽略它，软件包目录也不使用该字段。新软件包使用 `package.name`、`package.tags` 和 `package.maintainers` 表达名称、分类和维护归属。
-
-新软件包通常省略 Driver 条目，由框架自动提供 `robonix/lifecycle/driver`；显式声明共享 Driver 仍有效。
+新软件包通常省略 Driver 条目，由框架自动提供共享的 `robonix/lifecycle/driver`；显式声明共享 Driver 仍有效。
 
 :::warning[后向兼容：已有命名空间 Driver]
 已有软件包可以暂时继续发布唯一的 `<provider-namespace>/driver` 及其本地 Driver TOML；目录校验不会要求立即迁移。该方式计划迁移到共享 Driver，一个清单不能同时声明两种 Driver。
 :::
 
-## 机器人部署元数据
+## 5. 机器人部署元数据
 
-机器人部署仓库是整机部署配置仓库，核心文件是 `robonix_manifest.yaml`。它不需要额外的 `package_manifest.yaml`。
-
-`robonix_manifest.yaml` 通过顶层 `catalog:` 块提供与普通软件包一致的目录元数据：
+机器人部署清单 `robonix_manifest.yaml` 通过顶层 `catalog:` 块提供发布元数据，不再需要额外的 `package_manifest.yaml`：
 
 ```yaml
 manifestVersion: 1
-name: robonix-ranger-mini-deploy
+name: robonix-acme-rover
 
 catalog:
-  name: robonix.robot.agilex.ranger_mini_v3
+  name: acme.robot.rover
   version: 0.1.0
-  description: Robonix deploy manifest for the AgileX Ranger Mini v3 robot.
+  description: Robonix deploy manifest for the ACME Rover robot.
   license: Apache-2.0
-  tags: [robot, deploy, agilex, ranger_mini_v3]
+  tags: [robot, deploy, acme, rover]
   maintainers:
-    - wheatfox <wheatfox17@icloud.com>
+    - Alice <alice@acme.example>
 
 primitive:
-  - name: ranger_chassis
-    url: https://github.com/syswonder/primitive-agilex-ranger_mini_v3-chassis-rbnx
+  - name: chassis
+    url: https://github.com/acme/primitive-acme-rover-chassis-rbnx
     branch: main
 
 service:
-  - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+  - name: nav2
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
 ```
 
-机器人的 `catalog` 块使用与普通软件包相同的发布元数据字段：`name`、`version`、`description`、`license`、`tags` 和 `maintainers`。
+机器人的 `catalog` 块使用与普通软件包相同的六个字段：`name`、`version`、`description`、`license`、`tags` 和 `maintainers`。部署清单中的内置包通过 `path: ${ROBONIX_SOURCE_PATH}/...` 指向主仓库，第三方包通过 `url:` + `branch:` 指向外部仓库。
 
-软件包目录会解析 `primitive:`、`service:`、`skill:` 下的 `url`、`branch` 和 `name`，生成 `deploy_dependencies[]`，并在机器人详情页展示“这个整机部署由哪些普通软件包组成”。如果依赖仓库也已收录在目录中，页面会自动链接到对应软件包详情页。
-
-## 仓库命名
-
-推荐命名：
+## 6. 第三方仓库命名建议
 
 | 类型 | 仓库名格式 | 例子 |
-|---|---|---|
-| 机器人部署仓库 | `robot-[company]-[model]` | `robot-agilex-ranger_mini_v3` |
-| 原语软件包 | `primitive-[company]-[model]-[primitive_type]-rbnx` | `primitive-intel-realsense_d435i-camera-rbnx` |
-| 服务软件包 | `service-[name]-rbnx` | `service-navigation-rbnx` |
-| 技能软件包 | `skill-[name]-rbnx` | `skill-explore-rbnx` |
+| --- | --- | --- |
+| 机器人部署仓库 | `robot-[company]-[model]` | `robot-acme-rover` |
+| 原语软件包 | `primitive-[company]-[model]-[primitive_type]-rbnx` | `primitive-acme-rover-chassis-rbnx` |
+| 服务软件包 | `service-[name]-rbnx` | `service-warehouse-inventory-rbnx` |
+| 技能软件包 | `skill-[name]-rbnx` | `skill-shelf-audit-rbnx` |
 
-`primitive_type` 要对应 Robonix 原语接口族，例如 `camera`、`lidar`、`imu`、`chassis`、`audio`。硬件型号内部可用 `_`，避免用 `-` 造成仓库名分段歧义。
+`primitive_type` 对应 Robonix 原语接口族，例如 `camera`、`lidar`、`imu`、`chassis`、`arm`、`gripper`、`hand`、`audio`。硬件型号内部建议使用 `_`，避免与 `-` 分段产生歧义。
 
-## 网站和接口
+## 7. 网站与静态 JSON 接口
 
-软件包目录主页和页面：
+- 软件包目录页面：[Robonix Package Catalog](https://packages.robonix.ai/)（国内镜像：`https://packages.robonix.cn/`）
+- Robonix Hub 发现页与在线配置器：`https://hub.robonix.cn/discover`
 
-- 主页：[Robonix Package Catalog](https://packages.robonix.ai/)
-- 普通软件包列表：[软件包](https://packages.robonix.ai/packages/)
-- 机器人部署列表：[机器人](https://packages.robonix.ai/robots/)
-
-软件包目录 API 是静态 JSON API。全部接口使用 `GET`，不需要 API 密钥。由于目录是静态站，不支持服务端查询参数；搜索以及按标签、类型、能力过滤都在客户端取得 JSON 后完成。
+目录提供无需鉴权的只读静态 JSON 接口：
 
 | 方法 | 路径 | 参数 | 返回 |
-|---|---|---|---|
-| `GET` | `/api/v1/packages` | 无 | 普通原语、服务和技能软件包，返回 `packages[]` |
-| `GET` | `/api/v1/robots` | 无 | 整机部署配置，返回 `robots[]` |
-| `GET` | `/api/v1/catalog` | 无 | 全量目录，返回 `packages[]`，包含普通软件包和机器人部署仓库 |
-| `GET` | `/api/v1/search` | 无 | 全量目录数组，用于客户端搜索和过滤 |
-| `GET` | `/api/v1/package/<name>` | `name` 是经过 URL 编码的完整目录名称 | 单个普通软件包或机器人部署仓库；不存在时返回 `404` |
-
-完整 URL 示例：
-
-```text
-GET https://packages.robonix.ai/api/v1/packages
-GET https://packages.robonix.ai/api/v1/robots
-GET https://packages.robonix.ai/api/v1/catalog
-GET https://packages.robonix.ai/api/v1/package/robonix.service.mapping
-GET https://packages.robonix.ai/api/v1/package/robonix.robot.agilex.ranger_mini_v3
-```
-
-JavaScript 使用示例：
-
-```js
-const base = 'https://packages.robonix.ai/api/v1';
-
-const packageCatalog = await fetch(`${base}/packages`).then(r => r.json());
-const mapping = packageCatalog.packages.find(p => p.name === 'robonix.service.mapping');
-
-const robots = await fetch(`${base}/robots`).then(r => r.json());
-const ranger = robots.robots.find(r => r.name === 'robonix.robot.agilex.ranger_mini_v3');
-
-const detail = await fetch(`${base}/package/${encodeURIComponent(ranger.name)}`)
-  .then(r => r.json());
-```
-
-单个目录对象的字段含义：
-
-| 字段 | 类型 | 含义 |
-|---|---|---|
-| `name` | string | 目录发布名，例如 `robonix.service.mapping` 或 `robonix.robot.agilex.ranger_mini_v3` |
-| `version` | string | 版本 |
-| `description` | string | 一句话描述 |
-| `license` | string | SPDX 许可证标识 |
-| `tags` | string[] | 页面和客户端过滤标签 |
-| `maintainers` | string[] | `Name <email@domain>` 格式维护者 |
-| `repo` | string | GitHub 仓库 URL |
-| `repo_name` | string | 仓库名 |
-| `default_branch` | string | 目录索引时读取的默认分支 |
-| `kind` | string | `primitive` / `service` / `skill` / `robot` |
-| `catalog_type` | string | `package` 或 `robot` |
-| `manifest` | string | 索引的源文件，通常是 `package_manifest.yaml` 或 `robonix_manifest.yaml` |
-| `preview_image_url` | string | 软件包目录卡片使用的预览图 URL；机器人仓库通常来自 `assets/robot.jpg`，缺失时为空字符串 |
-| `capabilities` | string[] | 普通软件包声明的 Robonix 能力约定 ID |
-| `deploy_dependencies` | object[] | 机器人部署仓库依赖的原语、服务和技能条目 |
-| `readme_url` | string | 被索引分支上的 README URL |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/packages` | 无 | 原语、服务和技能软件包列表（`packages[]`） |
+| `GET` | `/api/v1/robots` | 无 | 机器人部署配置列表（`robots[]`） |
+| `GET` | `/api/v1/catalog` | 无 | 全量目录（含普通软件包与机器人部署） |
+| `GET` | `/api/v1/search` | 无 | 全量目录数组，供客户端本地搜索与过滤 |
+| `GET` | `/api/v1/package/<name>` | URL 编码后的完整目录名称 | 单个软件包或机器人部署详情；不存在返回 `404` |

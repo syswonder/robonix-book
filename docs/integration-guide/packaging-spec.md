@@ -194,20 +194,104 @@ package_manifest.jetson-docker.yaml
 
 ### 2.1 `config.spec`
 
-`config.spec` 位于软件包根目录，说明部署条目中 `config:` 接受什么。它是人类和模型可读的 YAML 说明，不是 Robonix 运行时模式定义，也不会替提供方做校验。
+`config.spec` 位于软件包根目录，声明部署清单中 `config:` 字段接受的配置模式。Robonix 1.2 统一采用带 `specVersion: 1` 的**严格模式（Strict Schema）**——它是一个以 YAML 书写的 JSON Schema 子集：
 
-```yaml
-config:
-  # string, default: can0.
-  # SocketCAN interface. It must exist and be UP before CMD_INIT.
-  can_port: can0
+- **Robonix Hub / Console 配置编辑器**解析 `specVersion: 1` 自动生成可视化配置表单、默认值占位符、密钥隐藏、分组折叠菜单和跨实例 Provider 选择器；
+- **主仓库 CI（`Packages / Manifests & Robots`）**自动校验每个 `config.spec` 的 YAML 合法性与顶层结构；
+- **提供方代码**仍是最终权威，必须在 `on_init` 中校验收到的配置值并返回可定位的错误。
 
-  # float, seconds, default: 30.0; must be > 0.
-  # Maximum wait for the first valid hardware feedback frame.
-  sentinel_timeout_s: 30.0
+:::note[后向兼容：自由文本模式]
+早期未声明 `specVersion: 1` 的软件包仍允许保留带注释的 `config:` 示例 YAML（自由文本模式）。编辑器会原样展示文件内容并在存在顶层 `config:` 映射时提取初始示例，但无法自动生成类型化表单。所有新软件包与 Robonix 1.2 主仓库内置包都应使用 `specVersion: 1`。
+:::
+
+#### 顶层字段
+
+| 字段 | 要求 | 类型 | 说明 |
+| --- | --- | --- | --- |
+| `specVersion` | 必填（严格模式） | `integer` | 固定写 `1`。缺省或非 `1` 时按自由文本模式处理 |
+| `description` | 推荐 | `string` | 一段话说明该软件包的配置职责、优先级或环境变量回退约定 |
+| `properties` | 必填（无配置时写 `{}`） | `object` | 键为 `config:` 接受的参数名，值为属性 Schema 节点 |
+| `required` | 可选 | `array<string>` | 部署清单必须显式提供的顶层参数名列表 |
+
+#### 属性节点字段（`properties.<key>`）
+
+| 字段 | 适用类型 | 说明 |
+| --- | --- | --- |
+| `type` | 全部 | 基础类型：`string`、`integer`、`number`、`boolean`、`array`、`object`、`null`；支持联合类型列表，如 `[string, "null"]`、`[string, integer]`、`[object, "null"]` |
+| `description` | 全部 | 字段含义、单位、生效条件、失败约束及环境变量回退名 |
+| `default` | 全部 | 缺省值；部署清单未填写该键时提供方采用的默认值（非 `null` 值同时作为编辑器的默认示例与占位提示） |
+| `enum` | `string` / 数值 | 允许取值的离散列表；编辑器渲染为下拉选择框 |
+| `minimum` / `maximum` | `integer` / `number` | 数值闭区间上下界约束（开区间或更复杂约束在 `description` 中注明并在代码校验） |
+| `items` | `array` | 数组元素的属性 Schema 节点，支持标量或嵌套 `object` |
+| `properties` | `object` | 嵌套子对象的属性映射；编辑器折叠为独立子菜单 |
+| `required` | `object` | 嵌套子对象内必填的字段名列表 |
+
+#### Robonix 扩展字段（`x-*`）
+
+| 扩展字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `x-provider` | `string` 或 `boolean` | 声明该字段的值是同一部署清单中另一个提供方的实例名（`name`）。写成能力约定 ID（例如 `robonix/primitive/arm/get_state`）时，配置编辑器会只列出实现了该能力约定的部署实例供下拉选择，并在重命名实例时联动更新引用；写成 `true` 时允许选择任意已部署提供方 |
+| `x-group` | `string` | 将多个顶层字段归入同一可折叠配置分组（按首次出现顺序排列），适合多后端服务（如 `services/speech/config.spec` 中的 `Local ASR`、`Tencent Cloud`、`Custom backend`） |
+| `x-secret` | `boolean` | 标记凭据或密钥字段（如 `api_key`）。编辑器以密文输入控件渲染并隐藏明文回显，部署时应通过 `${ENV_VAR}` 注入而非硬编码提交 |
+
+#### 完整示例
+
+```yaml title="config.spec（完整严格模式示例）"
+specVersion: 1
+description: >-
+  Arm manipulation service configuration. Relative file paths resolve from
+  the deployment manifest directory.
+
+properties:
+  arm_provider_id:
+    type: string
+    description: Deployment instance providing standard typed arm RPCs.
+    x-provider: robonix/primitive/arm/get_state
+
+  workcell_path:
+    type: string
+    description: Deployment-owned workcell YAML containing calibration and limits.
+
+  arm_protocol:
+    type: string
+    enum: [standard]
+    default: standard
+    description: Supported arm RPC protocol.
+
+  arm_state_max_age_s:
+    type: number
+    default: 2.0
+    minimum: 0
+    maximum: 10
+    description: Maximum allowed age of measured arm timestamps in seconds (> 0).
+
+  device_override:
+    type: [string, "null"]
+    default: null
+    description: Optional device override; leave null for auto-detection.
+
+  endpoint:
+    type: object
+    x-group: Remote backend
+    description: Optional remote API settings.
+    properties:
+      base_url:
+        type: string
+        description: HTTP(S) base URL without trailing endpoint path.
+      api_key:
+        type: string
+        x-secret: true
+        description: Bearer token supplied via ${REMOTE_API_KEY}.
+    required:
+      - base_url
+      - api_key
+
+required:
+  - arm_provider_id
+  - workcell_path
 ```
 
-每个公开字段应写明类型、单位、默认值、范围、用途、失败条件和示例。没有配置的软件包明确写 `config: {}`。提供方仍须在 `on_init` 中验证输入并返回可定位的错误。`template-rbnx` 给出了原语、服务和技能三种写法。
+仅通过环境变量配置、忽略实例 `config:` 的软件包（如 `services/memory`）同样应提供 `specVersion: 1` 的 `config.spec`，在 `description` 与注释中写明受支持的环境变量并在 `properties: {}` 中声明无实例配置键。每个内置服务的 `README.md` 都应给出统一的 `service:` 配置片段并链接至本包根目录的 `config.spec`。
 
 ### 2.2 `CAPABILITY.md`
 
@@ -307,8 +391,7 @@ service:
         depth: front_camera
 
   - name: nav2
-    url: https://github.com/syswonder/service-navigation-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
     manifest: package_manifest.yaml
     config:
       params_file: config/nav2_params.yaml
@@ -319,8 +402,7 @@ service:
 
 skill:
   - name: explore
-    url: https://github.com/syswonder/skill-explore-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/skills/explore
     config: {}
 ```
 

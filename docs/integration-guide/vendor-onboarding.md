@@ -108,7 +108,7 @@ printf '# ACME Rover Robonix deployment\n' > README.md
 
 `soma.yaml` 的 `urdf.path` 指向整机 URDF。底盘、传感器和机械臂之间的固定变换都必须出现在这棵树中；建图、导航、Scene 和机器人描述原语依赖同一坐标关系。不要分别维护互相重叠的“底盘 URDF”和“相机 URDF”并同时发布 TF。
 
-如果仿真器或厂商程序已经发布 `/robot_description`、`/tf` 和 `/tf_static`，不要再启动第二个 TF 发布方。没有现成发布方时，在部署中引用通用 [`primitive-robot-description-rbnx`](https://github.com/syswonder/primitive-robot-description-rbnx)；它从 Soma 读取 URDF，并发布描述与坐标变换。
+如果仿真器或厂商程序已经发布 `/robot_description`、`/tf` 和 `/tf_static`，不要再启动第二个 TF 发布方。没有现成发布方时，在部署中引用主仓库内置原语 `primitives/description/robot_description`（`path: ${ROBONIX_SOURCE_PATH}/primitives/description/robot_description`）；它从 Soma 读取 URDF，并发布描述与坐标变换。
 
 AgileX Ranger Mini v3 仓库当前只能作为部署连线的部分参考，不能用来证明底盘与机械臂已经合并为一棵完整 URDF；新机器人仍须按本节完成整机坐标树。
 
@@ -469,18 +469,21 @@ capabilities:
 
 `stop` 不是必填字段。`rbnx boot` 关闭受管软件包时会先请求 Driver 的 `CMD_SHUTDOWN`，再运行已配置的 `stop` hook，最后用进程组终止作为兜底；独立执行 `rbnx start` 不会调用 `stop`。保留本例的 `stop:` 时，`scripts/stop.sh` 必须可重复执行，并负责关闭由软件包创建、但不属于受管进程组的厂商守护进程、容器或其他外部资源。
 
-`config.spec` 是部署参数的人类和模型可读说明，不是由 Robonix 运行时解析的模式定义。它必须解释每个公开配置的类型、单位、默认值、允许范围、硬件影响和示例；提供方代码仍负责实际校验。社区维护的硬件软件包应提供该文件，避免参数只隐藏在源代码里。
+`config.spec` 是部署参数的机器可读与人类可读配置模式（采用 `specVersion: 1` 严格 YAML 格式，详见[软件包与部署清单规范 — `config.spec`](./packaging-spec.md#21-configspec)）。Robonix Hub / Console 据此生成可视化配置表单，CI 校验其结构；提供方代码仍须在 `on_init` 内做运行时校验。每个公开字段都应写明 `type`、`description`、`default`、范围及扩展标记（`x-provider` / `x-group` / `x-secret`）：
 
 ```yaml
-config:
-  # string, default: can0.
-  # SocketCAN interface used by the chassis SDK. The interface must already
-  # exist and be UP before CMD_INIT.
-  can_port: can0
-
-  # float, seconds, default: 30.0; must be > 0.
-  # Maximum wait for the first valid hardware feedback frame during CMD_INIT.
-  sentinel_timeout_s: 30.0
+specVersion: 1
+description: SocketCAN chassis driver parameters.
+properties:
+  can_port:
+    type: string
+    default: can0
+    description: SocketCAN interface used by the chassis SDK. Must exist and be UP before CMD_INIT.
+  sentinel_timeout_s:
+    type: number
+    default: 30.0
+    minimum: 0
+    description: Maximum wait in seconds (> 0) for the first valid hardware feedback frame during CMD_INIT.
 ```
 
 `CAPABILITY.md` 用于说明模型何时、如何使用提供方。存在时，Robonix API 会在注册时读取内容并交给 Atlas；Pilot 通过提供方 ID 按需读取，而不是猜本地路径。没有额外使用语义的简单数据流原语可以不写。
@@ -581,8 +584,7 @@ system:
 
 primitive:
   - name: robot_description
-    url: https://github.com/syswonder/primitive-robot-description-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/primitives/description/robot_description
     manifest: package_manifest.native.yaml
 
   - name: base_chassis

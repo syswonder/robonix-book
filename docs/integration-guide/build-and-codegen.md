@@ -231,8 +231,7 @@ rbnx build -f robonix_manifest.yaml
 ```yaml
 primitive:
   - name: robot_description
-    url: https://github.com/syswonder/primitive-robot-description-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/primitives/description/robot_description
     manifest: package_manifest.native.yaml
     config: {}
 ```
