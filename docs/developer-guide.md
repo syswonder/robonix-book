@@ -849,7 +849,7 @@ skill:
 
 远程软件包使用 `url`，本地软件包使用 `path`。`manifest` 选择软件包提供的平台清单，例如 Jetson 原生清单。提供平台变体时仍要保留默认 `package_manifest.yaml`；完整字段见[软件包与部署清单规范](integration-guide/packaging-spec.md)。
 
-Pilot 可以直接在 `system.pilot.vlm` 中配置端点。`upstream`、`api_key` 和 `model` 三项都填写时，Pilot 使用该端点连接，不再读取模型目录。未写 `upstream` 但写了 `model` 时，该值被当作模型目录中的条目 ID。`upstream` 和 `model` 都未写时，Pilot 按 `ROBONIX_LLM_FEATURES`（默认 `vision,tools,stream`）从目录中解析端点。这两种情况下另写的 `api_key` 会替换目录条目的密钥。目录条目设置了 `context`、而 `vlm.context_window_tokens` 未设置时，Pilot 以前者作为上下文窗口。Pilot 也可以用 `ROBONIX_VLM_UPSTREAM` 或 `--vlm-upstream`（并配齐 model、api_key）显式指定端点。
+Pilot 可以直接在 `system.pilot.vlm` 中配置端点。`upstream`、`api_key` 和 `model` 三项都填写时，Pilot 使用该端点连接，不再读取模型目录。未写 `upstream` 但写了 `model` 时，该值被当作模型目录中的条目 ID。`upstream` 和 `model` 都未写时，Pilot 按 `ROBONIX_LLM_FEATURES`（默认 `vision,tools,stream`）从目录中解析端点。这两种情况下另写的 `api_key` 会替换目录条目的密钥。目录条目设置了 `context`、而 `vlm.context_window_tokens` 未设置时，Pilot 以前者作为上下文窗口；支持推理强度调节的模型还可在 `system.pilot.vlm.reasoning_effort`（或 `--vlm-reasoning-effort`）中设置默认思考强度，并在对话运行期间通过 Client 动态切换模型与思考强度（详见[规划器接口说明](interface-catalog/system/pilot.md#运行时模型切换思考强度与上下文控制)与[图形客户端](getting-started/client.md#切换模型调整思考强度与查看上下文)）。Pilot 也可以用 `ROBONIX_VLM_UPSTREAM` 或 `--vlm-upstream`（并配齐 model、api_key）显式指定端点。
 
 模型目录是 YAML 或 JSON 文件，其中的 `models` 列表描述可用端点、模型名、密钥变量、特性和上下文窗口。部署清单可以用 `model_catalog:` 指定目录文件；未指定时读取 `~/.robonix/models.yaml`（仅当文件存在），`ROBONIX_LLM_CATALOG` 的优先级高于这两者。`rbnx boot` 会提前校验目录、解析 Pilot 使用的端点，并在启动摘要中输出实际使用的模型、端点和来源。Scene、memgraph、memsearch 和 VLM Verifier 的选择顺序、字段和接口见[模型目录与用量记录](architecture/llm-model-access.md)。
 

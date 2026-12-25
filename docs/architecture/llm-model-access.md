@@ -27,7 +27,7 @@ Robonix 不代理模型请求。消费者取得端点后自行连接，模型目
 
 启用目录后，启动器会收窄组件的环境变量。Pilot 由 `rbnx boot` 清空环境后启动，Python 消费者经 `python -m robonix_api.llm` 启动，两者只保留白名单中的变量。白名单包括 `robonix_api/llm/runtime_env.txt` 列出的运行时变量、目录中全部 `api_key_env`，以及与非空端点成对的 `VLM_API_KEY` 和 `MEMGRAPH_LLM_API_KEY`。`OPENAI_*` 和其他未列出的变量不会传入组件。
 
-Python 侧会按路径缓存目录，最多 8 个，同一路径在一个进程内只加载一次；Rust 的 `resolve_from_env` 每次调用都会重新读取。修改目录后需要重启消费者。
+Python 侧会按路径缓存目录，最多 8 个，同一路径在一个进程内只加载一次；Rust 的 `resolve_from_env` 每次调用都会重新读取。Pilot 在运行时支持通过 `pilot_control`（`set_config`）或 `Task.context_json.model_id` 在已配置目录的条目之间动态切换模型，无需重启 Pilot（详情见[规划器接口说明](../interface-catalog/system/pilot.md#运行时模型切换思考强度与上下文控制)）；但向目录新增此前未在白名单中的 `api_key_env`，或需要让 Python 消费者加载新目录时，仍需重启对应部署。
 
 ## 模型目录文件
 
