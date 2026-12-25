@@ -1,13 +1,83 @@
-# Webots 快速上手
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
 
+# 快速上手（Ubuntu & Jetson JetPack）
 
-本教程在一台 Linux x86_64 主机上启动 Tiago Webots 仿真，以及 Robonix 的系统组件、原语（Primitive）、服务（Service）和技能（Skill），然后通过 Liaison 提交一条自然语言任务。第一次执行会编译 Rust 工作区、构建容器并下载依赖；后续复用缓存时才是快速启动流程。
+本页提供 **3 分钟一键上手路径**（自动配置国内镜像、工具链与预构建 Docker 镜像），同时保留下方的分步手动安装说明供排查参考。
 
 <div class="procedure-meta">
-  <div><strong>目标平台</strong>Ubuntu 22.04 或 Debian 13，x86_64</div>
-  <div><strong>运行方式</strong>Docker Compose + Webots GUI</div>
-  <div><strong>源码仓库</strong>syswonder/robonix</div>
+  <div><strong>支持平台</strong>Ubuntu 22.04/24.04、Debian 12/13（x86_64 / arm64）与 NVIDIA Jetson JetPack（Orin / Xavier）</div>
+  <div><strong>加速链路</strong>自动切换 rsproxy.cn（Rust）、清华 PyPI（uv/pip）、gh-proxy.com（GitHub 容错）与 GHCR 国内镜像</div>
+  <div><strong>源码仓库</strong>syswonder/robonix（<code>dev</code> 分支）</div>
 </div>
+
+## 0. 一键安装与环境自检（推荐）
+
+<Tabs groupId="install-platform">
+<TabItem value="ubuntu" label="Ubuntu x86_64（PC / Webots 仿真）" default>
+
+直接从国内高速地址拉取安装脚本（不依赖 GitHub 直连），自动安装基础依赖、Rust（`rsproxy.cn`）、`uv`（清华源）、克隆源码及子模块、编译安装 `rbnx`，并配置 Docker 国内加速与拉取预构建镜像：
+
+```bash
+curl -fsSL https://robonix.cn/install.sh | bash -s -- --cn --configure-docker --pull-images
+source ~/.config/robonix/env.sh
+rbnx doctor --online
+```
+
+> 海外网络或已配代理的机器可将 `--cn` 换为 `--global`（不传参数时脚本也会自动探测网络环境）。
+> 如果已经克隆了仓库，可直接运行 `bash scripts/install.sh --cn --pull-images`。
+
+完成自检后，直接启动 Webots TIAGo 仿真与 Robonix 全栈（仅需两步）：
+
+```bash
+# 终端 1：启动 Webots TIAGo 仿真（自动拉取预构建仿真镜像，无需本地构建）
+cd ~/robonix/robots/pal-tiago/deploy/webots
+bash sim/start.sh --world office.wbt
+
+# 终端 2：配置大模型凭证并启动 Robonix
+source ~/.config/robonix/env.sh
+export VLM_API_KEY="sk-..."
+export VLM_BASE_URL="https://api.example.com/v1"
+export VLM_MODEL="your-model-name"
+cd ~/robonix/robots/pal-tiago/deploy/webots
+rbnx build && rbnx boot
+```
+
+</TabItem>
+<TabItem value="jetpack" label="NVIDIA Jetson JetPack（Orin / Xavier，arm64 真机）">
+
+适用于刷好官方 **JetPack 5.x / 6.x（L4T R35 / R36）** 的 Jetson 开发板。脚本会自动识别 `/etc/nv_tegra_release`，保留 JetPack 预装的 `nvidia-container-runtime`，跳过仅限 x86 桌面的 Webots 仿真镜像，仅拉取 arm64 / JetPack 版服务镜像：
+
+```bash
+# 1. 确认 Docker 与 NVIDIA 容器运行时可用（首次刷机后执行一次）
+sudo usermod -aG docker "$USER"
+sudo nvidia-ctk runtime configure --runtime=docker --set-as-default 2>/dev/null || true
+sudo systemctl restart docker
+
+# 2. 一键安装 Robonix、配置国内镜像并拉取 Jetson / arm64 预构建镜像
+curl -fsSL https://robonix.cn/install.sh | bash -s -- --cn --configure-docker --pull-images
+source ~/.config/robonix/env.sh
+rbnx doctor --online
+```
+
+> **Jetson 专项提示**：
+> - `rbnx doctor` 会自动校验 JetPack 版本、NVIDIA Docker runtime、剩余磁盘空间（建议根分区 ≥ 25 GiB）与代理设置。
+> - 运行 `services/mapping` 或 `services/navigation` 时，预构建镜像默认走 `dev-jetpack-arm64` / `dev-arm64`；如需在 Jetson 宿主机原生 ROS 2 上运行无容器版本，可使用对应包的 `package_manifest.jetson-native.yaml`。
+> - 如需与 PC 端 Webots 协同（如 AIBOX / Jetson 跑系统层 + PC 跑仿真），参考 [Jetson + x86 Webots 分机部署](./jetson-x86-webots/README.md)。
+
+</TabItem>
+</Tabs>
+
+### 常用维护命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `rbnx doctor --online` | 一键排查工具链、旧二进制遮蔽（`~/.cargo/bin` vs `target/release`）、Docker/GPU、磁盘、大模型配置与国内镜像连通性 |
+| `rbnx pull-images` | 通过国内 GHCR 镜像（`ghcr.m.daocloud.io` → `ghcr.nju.edu.cn` → `ghcr.io`）批量拉取并标记预构建镜像 |
+| `rbnx pull-images --only mapping,nav2,explore` | 仅拉取指定服务的预构建镜像 |
+| `RBNX_BUILD_FROM_SOURCE=1 rbnx build` | 跳过预构建镜像，强制从本地 Dockerfile 重新构建 |
+
+---
 
 ## 1. 检查主机
 
@@ -118,11 +188,11 @@ printf 'VLM_BASE_URL=%s\nVLM_MODEL=%s\n' "$VLM_BASE_URL" "$VLM_MODEL"
 从 Robonix 仓库根目录进入示例：
 
 ```bash
-cd examples/webots
+cd robots/pal-tiago/deploy/webots
 rbnx build
 ```
 
-构建读取 `examples/webots/robonix_manifest.yaml`，准备本地软件包，并把清单中通过 `url:` 引用的音频、建图、导航和自主探索仓库放入 `rbnx-boot/cache/`。
+构建读取 `robots/pal-tiago/deploy/webots/robonix_manifest.yaml`，直接复用主仓库内置的建图（`services/mapping`）、导航（`services/navigation`）、探索（`skills/explore`）、Client Gateway（`services/client_gateway`）与 Scene（`system/scene`）。默认自动通过国内镜像优先拉取预构建 Docker 镜像（`ghcr.m.daocloud.io` / `ghcr.nju.edu.cn` → `ghcr.io`），无需本地耗时 20 分钟冷编译；如需强制从源码重编，设置 `RBNX_BUILD_FROM_SOURCE=1`。
 
 第一次构建时间主要取决于容器镜像、模型下载、网络和 CPU。不要把冷启动时间与复用缓存后的启动时间混为一谈。
 
@@ -144,7 +214,7 @@ Webots 部署包含一条完整的语音链路：音频原语、语音识别与�
 
 ```bash
 cd /path/to/robonix
-bash examples/webots/sim/start.sh --world office.wbt
+bash robots/pal-tiago/deploy/webots/sim/start.sh --world office.wbt
 ```
 
 脚本会启动仿真容器，等待 ROS 2 话题就绪，并在容器内启动 RViz2。它默认使用 ROS 中间件实现（ROS Middleware Implementation，RMW）`rmw_zenoh_cpp`；同一部署中的 ROS 2 进程必须使用相同的 `RMW_IMPLEMENTATION`。Webots 容器会为该示例启动 `rmw_zenohd`，本快速上手流程不需要另起路由器，也不需要设置第二个 Robonix 专用 RMW 变量。
@@ -153,7 +223,7 @@ bash examples/webots/sim/start.sh --world office.wbt
 
 #### RViz2 窗口里在看什么
 
-RViz2 是验收和排障工具，机器人无头运行时不需要它。示例自带的配置是 `examples/webots/sim/rviz2_default.rviz`，Fixed Frame 设为 `map`，默认打开这些显示项：
+RViz2 是验收和排障工具，机器人无头运行时不需要它。示例自带的配置是 `robots/pal-tiago/deploy/webots/sim/rviz2_default.rviz`，Fixed Frame 设为 `map`，默认打开这些显示项：
 
 | Displays 面板中的名字 | 话题 | 用途 |
 |---|---|---|
@@ -201,7 +271,7 @@ export VLM_BASE_URL='https://api.example.com/v1'
 export VLM_MODEL='your-model-name'
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
-cd /path/to/robonix/examples/webots
+cd /path/to/robonix/robots/pal-tiago/deploy/webots
 rbnx boot
 ```
 
@@ -241,7 +311,7 @@ Pilot 进程或主机重启后，继续使用原会话可能触发未完成的�
 
 ```bash
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-cd /path/to/robonix/examples/webots
+cd /path/to/robonix/robots/pal-tiago/deploy/webots
 
 rbnx caps -v
 rbnx tools
@@ -330,15 +400,15 @@ aplay /tmp/mic-test.wav
 ```bash
 cd /path/to/robonix
 ROBONIX_WEBOTS_DOWNLOAD_ALL_ASSETS=1 \
-  bash examples/webots/sim/start.sh --world apartment.wbt
+  bash robots/pal-tiago/deploy/webots/sim/start.sh --world apartment.wbt
 ```
 
 资源就绪后，换场景只需改 `--world`。仿真正在运行时直接执行也可以，Compose 会按新的场景重建容器：
 
 ```bash
-bash examples/webots/sim/start.sh --world complete_apartment.wbt
-bash examples/webots/sim/start.sh --world break_room.wbt
-bash examples/webots/sim/start.sh --world kitchen.wbt
+bash robots/pal-tiago/deploy/webots/sim/start.sh --world complete_apartment.wbt
+bash robots/pal-tiago/deploy/webots/sim/start.sh --world break_room.wbt
+bash robots/pal-tiago/deploy/webots/sim/start.sh --world kitchen.wbt
 ```
 
 |  |  |
@@ -354,7 +424,7 @@ bash examples/webots/sim/start.sh --world kitchen.wbt
 首先停止 Robonix：在运行 `rbnx boot` 的终端按 `Ctrl+C`，并等待关闭完成；也可以从另一个终端在部署目录执行 `rbnx shutdown`。随后再停止 Webots 仿真和由示例记录的 RViz2 进程：
 
 ```bash
-cd /path/to/robonix/examples/webots
+cd /path/to/robonix/robots/pal-tiago/deploy/webots
 # 仅在没有通过 Ctrl+C 停止 rbnx boot 时执行：
 rbnx shutdown
 bash sim/stop.sh
@@ -379,7 +449,7 @@ docker ps --filter name=robonix_tiago_sim
 `ROBONIX_SIM_STREAM=1` 会启动浏览器查看器：主机存在 `/dev/nvidia0` 时自动选择 NVIDIA Xorg，否则回退到 Xvfb 软件渲染。Xvfb 不需要 NVIDIA 设备，但速度明显较低。
 
 ```bash
-ROBONIX_SIM_STREAM=1 bash examples/webots/sim/start.sh
+ROBONIX_SIM_STREAM=1 bash robots/pal-tiago/deploy/webots/sim/start.sh
 ```
 
 本机打开 `http://127.0.0.1:8080/`。查看器连接优化后的 WebSocket 端口 `1235`，不要连接 Webots 原始端口 `1234`。端口可分别通过 `ROBONIX_SIM_VIEWER_PORT` 和 `ROBONIX_SIM_STREAM_PORT` 覆盖。

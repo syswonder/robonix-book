@@ -115,7 +115,7 @@ robonix-client --robot-host 127.0.0.1
 
 假设 **A 运行 Webots 和 Robonix**，局域网地址为 `192.168.1.50`。**B 运行 Client 和浏览器**，地址为 `192.168.1.60`。请替换为自己的地址。**在可信局域网中使用默认配置，只需指定 A 的 IP，无需 Token 或 SSH 隧道。**
 
-**第一步，在 A 上确认监听范围。** 在 Linux 终端运行 `ip -br -4 addr`，找到连接局域网的网卡地址。标准 Webots 部署已经允许远程访问 Atlas、Gateway、Liaison 和 Executor。若曾按同机示例将 Gateway 的 `host` 改为 `127.0.0.1`，请在 `examples/webots/robonix_manifest.yaml` 中将 `client_gateway` 的 `config.host` 改为 A 的局域网地址，或删除该行以恢复默认监听。保留原有控制器和链接配置。
+**第一步，在 A 上确认监听范围。** 在 Linux 终端运行 `ip -br -4 addr`，找到连接局域网的网卡地址。标准 Webots 部署已经允许远程访问 Atlas、Gateway、Liaison 和 Executor。若曾按同机示例将 Gateway 的 `host` 改为 `127.0.0.1`，请在 `robots/pal-tiago/deploy/webots/robonix_manifest.yaml` 中将 `client_gateway` 的 `config.host` 改为 A 的局域网地址，或删除该行以恢复默认监听。保留原有控制器和链接配置。
 
 在 A 的防火墙中只允许 B 访问所需的 TCP 端口。以下是 Webots 示例的端口，其他部署请以实际清单为准。
 
@@ -136,7 +136,7 @@ system:
     listen: 0.0.0.0:50093
 ```
 
-修改清单后，保持仿真运行，在 A 原来的部署终端按 `Ctrl+C`，等待退出，再从 `examples/webots` 目录运行 `rbnx boot`。只用相机和 Studio 时可跳过 Soma 和 Vitals 的修改。
+修改清单后，保持仿真运行，在 A 原来的部署终端按 `Ctrl+C`，等待退出，再从 `robots/pal-tiago/deploy/webots` 目录运行 `rbnx boot`。只用相机和 Studio 时可跳过 Soma 和 Vitals 的修改。
 
 **第二步，在 B 上验证连接。** 以下示例使用默认端口且未启用 Gateway 令牌。在已激活 Client 虚拟环境的终端执行：
 
@@ -270,7 +270,7 @@ Webots 示例已经配置了相机、Studio 入口和 TIAGo 底盘的两种控�
 
 ### 找到部署清单
 
-在 [examples/webots/robonix_manifest.yaml](https://github.com/syswonder/robonix/blob/dev/examples/webots/robonix_manifest.yaml) 的 `service` 列表中找到 `name: client_gateway`。下面是完整的服务条目。与示例原值相比，这里显式写出了监听地址、端口和指令超时，并把监听范围收窄到本机。
+在 [robots/pal-tiago/deploy/webots/robonix_manifest.yaml](https://github.com/syswonder/robonix/blob/dev/robots/pal-tiago/deploy/webots/robonix_manifest.yaml) 的 `service` 列表中找到 `name: client_gateway`。下面是完整的服务条目。与示例原值相比，这里显式写出了监听地址、端口和指令超时，并把监听范围收窄到本机。
 
 ```yaml
 service:
@@ -394,7 +394,7 @@ rbnx boot -f examples/my_robot/robonix_manifest.yaml
 
 沿用第 3 节的两台电脑。A 运行 Webots，B 运行 Client。将 `robot@192.168.1.50` 换成你能从 B 登录 A 的 SSH 用户名和地址。下面演示同时使用两项。隧道只转发 Gateway，Atlas 等服务仍按[局域网配置](#两台电脑在同一局域网)连接。Client 网页保持本机访问。
 
-**1. 在 A 上启用令牌。** 将 `client_gateway` 的 `config.host` 设为 `127.0.0.1`，保留 `port: 7870`。保持仿真运行，停止原来的部署，在 `examples/webots` 目录执行：
+**1. 在 A 上启用令牌。** 将 `client_gateway` 的 `config.host` 设为 `127.0.0.1`，保留 `port: 7870`。保持仿真运行，停止原来的部署，在 `robots/pal-tiago/deploy/webots` 目录执行：
 
 ```bash
 mkdir -p "$HOME/.config/robonix"
@@ -455,7 +455,7 @@ python3 -m http.server 8099 --bind 127.0.0.1 --directory "$DEMO_DIR"
 
 ### 8.2 把入口写进 Webots 部署清单
 
-打开 Robonix 仓库中的 `examples/webots/robonix_manifest.yaml`，在 `service` 列表中找到 `name: client_gateway`。它的 `config` 下已有 `controllers`、`move_limits` 和 `fixed_links`。
+打开 Robonix 仓库中的 `robots/pal-tiago/deploy/webots/robonix_manifest.yaml`，在 `service` 列表中找到 `name: client_gateway`。它的 `config` 下已有 `controllers`、`move_limits` 和 `fixed_links`。
 
 将原来的 `fixed_links` 一段替换为下面的内容。复制时让 `fixed_links` 和 `controllers` 对齐。第一项保留原有 Console，第二项是新页面。若清单里还有其他入口，只追加第二项。
 
@@ -477,7 +477,7 @@ fixed_links:
 
 Webots 默认使用主机网络，所以这里的 `127.0.0.1` 可以访问主机上的测试页。若 Gateway 在独立容器网络里，`127.0.0.1` 指向容器自身。应改用容器可达的上游地址，并让网页服务监听对应的受信任接口。
 
-只改清单时，保持仿真和测试页运行。在原来执行 `rbnx boot` 的终端按 `Ctrl+C`，等待部署停止，再从原来的 `examples/webots` 目录、用相同环境重新启动：
+只改清单时，保持仿真和测试页运行。在原来执行 `rbnx boot` 的终端按 `Ctrl+C`，等待部署停止，再从原来的 `robots/pal-tiago/deploy/webots` 目录、用相同环境重新启动：
 
 ```bash
 rbnx boot
