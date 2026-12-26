@@ -423,7 +423,7 @@ rbnx chat
 向前移动0.5米
 ```
 
-**预期结果：** Pilot 调用场景服务回答第一句，Executor 经 nav2 驱动底盘执行第二句。对话链路排查方法与单机部署相同，见[快速上手 §6](../quickstart.md#6-提交第一条任务)。
+**预期结果：** Pilot 调用场景服务回答第一句，Executor 经 nav2 驱动底盘执行第二句。对话链路排查方法与单机部署相同，见[快速上手 §4](../quickstart.md#4-认识客户端界面并发送第一条任务)。
 
 ### 6.5 资源占用（内存与"显存"）
 
@@ -561,7 +561,7 @@ nohup setsid <命令> </dev/null >log 2>&1 &
 
 ## 下一步
 
-- [Webots 快速上手](../quickstart.md)：单机版的完整教程，对话、语音、场景切换的细节都在那边。
+- [快速上手](../quickstart.md)与[Webots 仿真进阶与排错](../webots-guide.md)：单机版的快速启动流程，以及对话、语音、场景切换与排错细节。
 - [多架构与多运行环境部署](../../architecture/multiplatform-deployment.md)：`manifest:` 选择器与本机/容器边界的权威说明——本教程的 `package_manifest.jetson-native.yaml` 就是它的应用。
 - [图形客户端](../client.md)：把 `rbnx chat` 换成网页界面。
 - [系统部署与启动](../../architecture/deployment-and-startup.md)：理解 boot 的启动所有权、生命周期和日志位置。

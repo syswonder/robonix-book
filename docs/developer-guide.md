@@ -12,7 +12,7 @@ toc_max_heading_level: 2
 
 最快的学习入口是可独立启动的 [`template-rbnx`](https://github.com/syswonder/template-rbnx/tree/60dc85834c2714022b1821e6fce6c629c0314699)。它包含一个模拟底盘原语、一个导航服务和一个问候技能，不需要真实机器人或仿真器。
 
-先按 [Webots 快速上手](getting-started/quickstart.md#1-检查主机)安装 Git、Rust、Python、Docker 和 Robonix，再执行：
+先按 [环境安装与镜像](getting-started/installation.md#分步手动安装)安装 Git、Rust、Python、Docker 和 Robonix，再执行：
 
 ```bash
 git clone https://github.com/syswonder/template-rbnx.git

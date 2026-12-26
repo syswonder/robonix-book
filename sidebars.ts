@@ -15,6 +15,8 @@ const sidebars: SidebarsConfig = {
       items: [
         'getting-started/hub-console',
         'getting-started/quickstart',
+        'getting-started/installation',
+        'getting-started/webots-guide',
         'getting-started/client',
         'getting-started/ai-agent-ide',
       ],

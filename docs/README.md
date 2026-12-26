@@ -16,7 +16,7 @@ Robonix 是面向具身智能机器人的操作系统运行时。它把本体驱
   <a class="task-card" href="/getting-started/quickstart">
     <span class="task-card__eyebrow">第一次使用</span>
     <span class="task-card__title">运行 Webots 示例</span>
-    <span class="task-card__description">检查主机环境，安装 Robonix，在仿真中启动完整系统并提交第一条任务。</span>
+    <span class="task-card__description">一键安装 Robonix，在仿真中启动完整系统并下发第一条任务。</span>
   </a>
   <a class="task-card" href="/integration-guide/vendor-onboarding">
     <span class="task-card__eyebrow">机器人集成</span>

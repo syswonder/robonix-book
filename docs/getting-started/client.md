@@ -11,7 +11,7 @@ import TabItem from '@theme/TabItem';
   <div><strong>示例</strong>Webots TIAGo Lite</div>
 </div>
 
-第一次使用，按第 1～5 节连接机器人、查看相机和地图。分机部署请看[局域网连接](#两台电脑在同一局域网)。已经能打开 Client 时，可直接跳到[调整速度](#选择速度档位)、[配置 Gateway](#7-配置-gateway-和底盘控制器)或[接入自己的页面](#8-把自己的页面接入-studio)。
+初次连接与界面速览见[快速上手](./quickstart.md#3-连接-robonix-client电脑手机与-android)。本页深入介绍完整安装、跨机局域网与 Android/手机端连接、相机与底盘速度控制、自定义 Studio 页面、Gateway 安全配置以及按现象排错。
 
 ![Webots 办公室相机画面，右侧同时显示激光雷达和里程计](/img/ui/cl-observe.webp)
 
@@ -19,7 +19,7 @@ import TabItem from '@theme/TabItem';
 
 ## 1. 启动机器人端
 
-按 [Webots 快速上手](./quickstart.md) 第 1～5 节安装 Robonix 并启动仿真和部署。示例已包含 Client Gateway，无需单独安装。保留运行仿真和部署的两个终端。
+按[快速上手](./quickstart.md)第 1～2 步安装 Robonix 并启动仿真和部署。示例已包含 Client Gateway，无需单独安装。保留运行仿真和部署的两个终端。
 
 ### 确认连接地址
 
@@ -158,6 +158,11 @@ robonix-client --robot-host 192.168.1.50
 打开 `Perception & Control` → `Observe` 确认画面更新，再打开 `Studio` → `Scene`。跨机时先用 `Proxy`，由 A 上的 Gateway 访问机器人本机页面。若选择 `Direct`，B 的浏览器也必须能访问该页面。B 上的 `127.0.0.1` 只指向 B。
 
 如果能访问 Gateway 的设备中有些不应获得控制权限，请先收紧防火墙规则。需要额外验证访问凭据时，再看[可选的鉴权配置](#可选token-与-ssh-隧道)。
+
+### 手机浏览器与 Android 原生客户端
+
+- **手机 / 平板浏览器访问**：在运行 Client 的电脑或机器人端使用 `robonix-client --host 0.0.0.0 --robot-host ROBOT_IP`，让 Web 界面监听局域网网卡，然后在同一局域网下的手机或平板浏览器直接打开 `http://<CLIENT_HOST_IP>:7860/`。
+- **Android 原生 APK**：Android 8.0 及以上可从 [Robonix Client Android 发布页](https://github.com/syswonder/robonix-client-android/releases/latest) 下载安装 APK，在 `Settings` 中填写 `Robot Host` 与 `Atlas Port`（默认 `50051`）保存连接。
 
 ### 其他连接方式
 
