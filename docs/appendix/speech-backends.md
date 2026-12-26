@@ -55,7 +55,7 @@ service:
 在执行构建的同一个终端选择腾讯云后端：
 
 ```bash
-cd /path/to/robonix/examples/webots
+cd /path/to/robonix/robots/pal-tiago/deploy/webots
 SPEECH_BACKEND=tencent rbnx build
 ```
 

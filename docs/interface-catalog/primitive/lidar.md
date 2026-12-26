@@ -26,4 +26,4 @@ title: 激光雷达
 
 `snapshot` 的规范 ID 是 `robonix/primitive/lidar/snapshot`。二维、三维数据是否进入建图或场景融合，取决于对应服务的提供方绑定与运行参数；仅声明 `lidar` 或 `lidar3d` 不会自动启用上层处理。
 
-参考实现位于 `examples/webots/primitives/tiago_lidar`，它把 `/scanner` 转换为二维激光雷达数据和按需快照，并输出归一化的 `/scanner_normalized`。实现新雷达包时，应让软件包清单中的 `capabilities` 与 Atlas 中的实际声明一致，并用 `rbnx caps -v` 核对提供方。
+参考实现位于 `robots/pal-tiago/deploy/webots/primitives/tiago_lidar`，它把 `/scanner` 转换为二维激光雷达数据和按需快照，并输出归一化的 `/scanner_normalized`。实现新雷达包时，应让软件包清单中的 `capabilities` 与 Atlas 中的实际声明一致，并用 `rbnx caps -v` 核对提供方。

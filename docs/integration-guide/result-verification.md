@@ -15,7 +15,7 @@ title: 使用和开发验证器（Verifier）
 ```yaml title="robonix_manifest.yaml"
 service:
   - name: scene_verifier
-    path: ${ROBONIX_SOURCE_PATH}/services/verifiers/scene_verifier
+    path: ${ROBONIX_SOURCE_PATH}/services/verifier/scene_verifier
 
 system:
   executor:
@@ -55,15 +55,15 @@ system:
 
 Robonix 当前提供以下两个 verifier：
 
-- [Scene Verifier](https://github.com/syswonder/robonix/tree/62afaf6cfc6a40b0cfec62acc0d09537bcecfd86/services/verifiers/scene_verifier) 验证 `map` 坐标系中的平面导航结果。规则需要提供 `verifier_args.scene_provider_id`；距离、朝向和观察超时可在服务配置中调整。
-- [VLM Verifier](https://github.com/syswonder/robonix/tree/62afaf6cfc6a40b0cfec62acc0d09537bcecfd86/services/verifiers/vlm_verifier) 验证能通过 RGB 图像观察的抓取、放置等结果。规则需要提供 `verifier_args.camera_provider_id`，服务配置需要提供 VLM 地址、凭据和模型 ID。
+- [Scene Verifier](https://github.com/syswonder/robonix/tree/dev/services/verifier/scene_verifier) 验证 `map` 坐标系中的平面导航结果。规则需要提供 `verifier_args.scene_provider_id`；距离、朝向和观察超时可在服务配置中调整。
+- [VLM Verifier](https://github.com/syswonder/robonix/tree/dev/services/verifier/vlm_verifier) 验证能通过 RGB 图像观察的抓取、放置等结果。规则需要提供 `verifier_args.camera_provider_id`，服务配置需要提供 VLM 地址、凭据和模型 ID。
 
 使用 VLM Verifier 时，把 `verifier_provider_id` 改成 `vlm_verifier`，并在 `service` 中配置该软件包：
 
 ```yaml title="robonix_manifest.yaml"
 service:
   - name: vlm_verifier
-    path: ${ROBONIX_SOURCE_PATH}/services/verifiers/vlm_verifier
+    path: ${ROBONIX_SOURCE_PATH}/services/verifier/vlm_verifier
     config:
       vlm:
         base_url: ${VERIFY_VLM_BASE_URL}

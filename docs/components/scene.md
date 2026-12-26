@@ -31,7 +31,7 @@ title: 场景服务使用指南
 cd system/scene && bash scripts/build.sh
 
 # 起仿真（Webots + 底盘 + 相机 + 雷达）
-cd ../../examples/webots && bash sim/start.sh
+cd ../../robots/pal-tiago/deploy/webots && bash sim/start.sh
 
 # 起整栈：atlas、executor、pilot、各路原语、场景、建图、导航、探索
 export DISPLAY=:0
@@ -235,7 +235,7 @@ system:
 
 | 变量 | 默认值 | 含义 |
 |---|---|---|
-| `SCENE_WEB_HOST` | 以部署版本为准 | 操作界面没有内置鉴权。仅在本机操作时，显式将 `web_host` 设为 `127.0.0.1`。在[支持室外导航的版本](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/system/scene/scene_service/web_binding.py)中，清单值优先于环境变量，默认监听本机。 |
+| `SCENE_WEB_HOST` | 以部署版本为准 | 操作界面没有内置鉴权。仅在本机操作时，显式将 `web_host` 设为 `127.0.0.1`。在[支持室外导航的版本](https://github.com/syswonder/robonix/blob/dev/system/scene/scene_service/web_binding.py)中，清单值优先于环境变量，默认监听本机。 |
 | `SCENE_WEB_PORT` | `50107` | 操作界面端口 |
 | `SCENE_OBJECT_MEMORY_DB` | `/data/robonix/scene_memory/objects.db` | 对象快照数据库路径，容器内路径由宿主挂载 |
 | `SCENE_ANNOTATIONS_DIR` | `/data/robonix/scene_annotations` | 用户标注按地图分文件存放的目录 |

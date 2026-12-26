@@ -22,7 +22,7 @@ title: 记忆
 | `robonix/service/memory/save` | `rpc` | MCP | [`memory/Save`](../../reference/idl.md#memory-srv-save-srv)（`std_msgs/String` → `std_msgs/String`，已废弃） | `service/memory/save.v1.toml` |
 | `robonix/service/memory/compact` | `rpc` | MCP | [`memory/Compact`](../../reference/idl.md#memory-srv-compact-srv)（空请求 → `std_msgs/String`） | `service/memory/compact.v1.toml` |
 
-参考实现：Robonix 源码中的 [`services/memsearch`](https://github.com/syswonder/robonix/tree/223675d9a5000e70debae4f2512404cec5c9c442/services/memsearch)（`memsearch[onnx]` + `milvus-lite`）。三个记忆操作都用 `@memory.mcp(...)` 暴露，不挂载业务 gRPC servicer。MCP 服务内部的工具名默认取 leaf `search`、`save`、`compact`，但 Atlas 发现与 RTDL 路由仍使用完整 `robonix/service/memory/search`、`robonix/service/memory/save` 和 `robonix/service/memory/compact`。Driver 由 Robonix API 以 gRPC 提供。
+参考实现：Robonix 源码中的 [`services/memory`](https://github.com/syswonder/robonix/tree/dev/services/memory)（`memsearch[onnx]` + `milvus-lite`）。三个记忆操作都用 `@memory.mcp(...)` 暴露，不挂载业务 gRPC servicer。MCP 服务内部的工具名默认取 leaf `search`、`save`、`compact`，但 Atlas 发现与 RTDL 路由仍使用完整 `robonix/service/memory/search`、`robonix/service/memory/save` 和 `robonix/service/memory/compact`。Driver 由 Robonix API 以 gRPC 提供。
 
 ## memgraph 提供方（结构化记忆）
 
@@ -34,7 +34,7 @@ title: 记忆
 | `robonix/service/memory/hybrid_search` | `rpc` | MCP | [`memgraph/Search`](../../reference/idl.md#memgraph-srv-search-srv)（JSON over `std_msgs/String`） | `service/memory/hybrid_search.v1.toml` |
 | `robonix/service/memory/promote` | `rpc` | MCP | [`memgraph/Compact`](../../reference/idl.md#memgraph-srv-compact-srv)（`std_msgs/Empty` → `std_msgs/String`） | `service/memory/promote.v1.toml` |
 
-`remember` 写入结构化记忆节点，`hybrid_search` 做三阶段混合检索，`promote` 把超限的短期节点提升为长期记忆。`save.v1.toml` 的 `memory/Save.srv` 已标注废弃（deprecated），由 `remember` 取代，仅为基于 memsearch 的部署保留兼容。Webots 部署清单（`examples/webots/robonix_manifest.yaml`）把 memgraph 与 memsearch 作为两个并行后端一起启动；memsearch 仍是默认参考实现。
+`remember` 写入结构化记忆节点，`hybrid_search` 做三阶段混合检索，`promote` 把超限的短期节点提升为长期记忆。`save.v1.toml` 的 `memory/Save.srv` 已标注废弃（deprecated），由 `remember` 取代，仅为基于 memsearch 的部署保留兼容。Webots 部署清单（`robots/pal-tiago/deploy/webots/robonix_manifest.yaml`）把 memgraph 与 memsearch 作为两个并行后端一起启动；memsearch 仍是默认参考实现。
 
 ## 生命周期与运行行为
 

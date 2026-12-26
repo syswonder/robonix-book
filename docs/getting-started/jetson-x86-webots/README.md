@@ -29,7 +29,7 @@ driver 按官方方式跑在主机的 sim 容器里，但由板子上的 Soma �
 
 ```text
 Jetson Orin (192.168.28.61)
-└── rbnx boot（来自 examples/webots-jetson/robonix_manifest.yaml）
+└── rbnx boot（来自 robots/pal-tiago/deploy/webots-jetson/robonix_manifest.yaml）
     ├── Atlas            0.0.0.0:50051   ← 主机 driver 经 ssh 注册到这里
     ├── Soma             （本地 URDF 语义监督，runtime reader 走本机 Jazzy rclpy）
     ├── Executor         0.0.0.0:50061
@@ -191,7 +191,7 @@ docker ps | grep robonix_tiago_sim
 
 ## 4. 板子上：创建部署目录
 
-部署目录 `~/robonix/examples/webots-jetson/` 全部是部署侧文件。结构：
+部署目录 `~/robonix/robots/pal-tiago/deploy/webots-jetson/` 全部是部署侧文件。结构：
 
 ```text
 webots-jetson/
@@ -226,7 +226,7 @@ sed -i 's|path: .*tiago_webots.urdf|path: ./urdf/tiago_webots.urdf|' \
 mkdir -p webots-jetson/primitives/tiago_{chassis,camera,lidar,health}/scripts
 cat > webots-jetson/remote.env <<'EOF'
 HOST_SSH=<user>@192.168.28.175
-HOST_WEBOTS_ROOT=/home/<user>/robonix/examples/webots
+HOST_WEBOTS_ROOT=/home/<user>/robonix/robots/pal-tiago/deploy/webots
 JETSON_ATLAS=192.168.28.61:50051
 SIM_CT=robonix_tiago_sim
 EOF
@@ -284,7 +284,7 @@ pkill 的 driver 模块名按软件包替换，看主机上对应软件包 `scri
 再把包清单的 `build/start/stop` 三行换成包裹脚本（capabilities 等其余内容不动）：
 
 ```bash
-cd ~/robonix/examples/webots-jetson/primitives/$PKG
+cd ~/robonix/robots/pal-tiago/deploy/webots-jetson/primitives/$PKG
 cp ~/robonix/robots/pal-tiago/deploy/webots/primitives/$PKG/package_manifest.yaml .
 cat >> package_manifest.yaml <<'EOF'
 # Jetson 混合部署：清单留在板上供 Soma 监督，build/start/stop 经 ssh 包裹
@@ -298,9 +298,9 @@ EOF
 ### 4.4 板侧环境变量：boot.env
 
 ```bash
-cat > ~/robonix/examples/webots-jetson/boot.env <<'EOF'
+cat > ~/robonix/robots/pal-tiago/deploy/webots-jetson/boot.env <<'EOF'
 # Source this before rbnx build / rbnx boot on the Jetson:
-#   cd ~/robonix/examples/webots-jetson && source boot.env
+#   cd ~/robonix/robots/pal-tiago/deploy/webots-jetson && source boot.env
 
 # ── ROS 2 / FastDDS 数据面（不要用 zenoh，见 §1）──
 source /opt/ros/jazzy/setup.bash
@@ -311,7 +311,7 @@ export ROS_DOMAIN_ID=0
 export ROBONIX_SCENE_ROS_DISTRO=jazzy
 
 # ── 部署接线 ──
-export ROBONIX_SOMA_ROBOT_YAML="$HOME/robonix/examples/webots-jetson/soma.yaml"
+export ROBONIX_SOMA_ROBOT_YAML="$HOME/robonix/robots/pal-tiago/deploy/webots-jetson/soma.yaml"
 export ROBONIX_TIAGO_VARIANT=lite
 export MAPPING_WEBUI_HOST=0.0.0.0     # WebUI 默认绑 127.0.0.1
 export MAPPING_ENABLE_VIZ=true        # mapping WebUI :8091
@@ -335,7 +335,7 @@ EOF
 
 ```bash
 cp ~/robonix/robots/pal-tiago/deploy/webots/robonix_manifest.yaml \
-   ~/robonix/examples/webots-jetson/robonix_manifest.yaml
+   ~/robonix/robots/pal-tiago/deploy/webots-jetson/robonix_manifest.yaml
 ```
 
 ```yaml
@@ -370,7 +370,7 @@ system:
 ## 5. 构建并启动全栈
 
 ```bash
-cd ~/robonix/examples/webots-jetson
+cd ~/robonix/robots/pal-tiago/deploy/webots-jetson
 source boot.env
 rbnx build --no-update-check
 rbnx boot --no-update-check
@@ -444,7 +444,7 @@ tegrastats --interval 2000
 # 主机：起仿真
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp && bash ~/robonix/robots/pal-tiago/deploy/webots/sim/start.sh
 # 板子：起全栈
-cd ~/robonix/examples/webots-jetson && source boot.env && rbnx boot --no-update-check
+cd ~/robonix/robots/pal-tiago/deploy/webots-jetson && source boot.env && rbnx boot --no-update-check
 
 # ── 停止（按顺序）──
 # 板子：停全栈
@@ -468,7 +468,7 @@ bash ~/robonix/robots/pal-tiago/deploy/webots/sim/stop.sh
     config:
       backend: memgraph
   - name: memory
-    path: ${ROBONIX_SOURCE_PATH}/services/memsearch
+    path: ${ROBONIX_SOURCE_PATH}/services/memory
     config: {}
   - name: speech
     path: ${ROBONIX_SOURCE_PATH}/services/speech
@@ -481,11 +481,11 @@ bash ~/robonix/robots/pal-tiago/deploy/webots/sim/stop.sh
 
 ```yaml
   - name: audio_driver
-    url: https://github.com/syswonder/primitive-audio-driver-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/primitives/audio/alsa
     branch: main
     config: {}
   - name: audio_client_bridge
-    url: https://github.com/syswonder/primitive-audio-client-bridge-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/primitives/audio/client_bridge
     branch: main
     config: {}
 ```

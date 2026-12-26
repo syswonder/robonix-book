@@ -45,7 +45,7 @@ Scene Web 管理界面没有内置鉴权。部署时请核对 `system.scene.conf
 
 ## 室外页面请求 {/* #outdoor-http */}
 
-以下接口对应 [Scene 室外页面实现](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/system/scene/scene_service/outdoor.py)。表中的操作由 [室外页面](../../components/scene.md#outdoor-navigation) 发出，使用 HTTP `POST` 和 JSON 请求体。页面通过 `GET /api/outdoor/state` 读取状态。
+以下接口对应 [Scene 室外页面实现](https://github.com/syswonder/robonix/blob/dev/system/scene/scene_service/outdoor.py)。表中的操作由 [室外页面](../../components/scene.md#outdoor-navigation) 发出，使用 HTTP `POST` 和 JSON 请求体。页面通过 `GET /api/outdoor/state` 读取状态。
 
 | 路径 | 参数与结果 |
 | --- | --- |
@@ -67,4 +67,4 @@ Scene 通过模型上下文协议（MCP）提供以下能力，均以已加载�
 | `robonix/system/scene/list_outdoor_targets` | 返回 `map_id`、`map_version` 和 `targets`。从命名地点、区域和道路中选择 `enabled` 为真的目标，读取 `target_id`。 |
 | `robonix/system/scene/resolve_outdoor_target` | 传入上述 `map_id`、`map_version` 与 `target_id`。成功时返回 `execution_json`。若地图已切换或版本变化，须重新列出目标。 |
 
-解析目标不会启动运动。调用方将 `execution_json` 原样作为 [`robonix/service/navigation_outdoor/follow_reference`](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/service/navigation_outdoor/follow_reference.v1.toml) 的 `request_json`。Executor 通过 `follow_reference/status` 跟踪执行，通过 `follow_reference/cancel` 取消任务。Pilot 下发室外语义导航的端到端实车链路尚未验证。
+解析目标不会启动运动。调用方将 `execution_json` 原样作为 [`robonix/service/navigation_outdoor/follow_reference`](https://github.com/syswonder/robonix/blob/dev/capabilities/service/navigation_outdoor/follow_reference.v1.toml) 的 `request_json`。Executor 通过 `follow_reference/status` 跟踪执行，通过 `follow_reference/cancel` 取消任务。Pilot 下发室外语义导航的端到端实车链路尚未验证。

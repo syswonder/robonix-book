@@ -10,14 +10,14 @@ slug: /getting-started/aibox-x86-webots
   <div><strong>源码仓库</strong>syswonder/robonix</div>
 </div>
 
-示例 IP（[RFC 5737](https://datatracker.ietf.org/doc/html/rfc5737) 文档专用地址，与 `examples/webots-aibox/*.example` 里的占位符一致，按实际替换）：
+示例 IP（[RFC 5737](https://datatracker.ietf.org/doc/html/rfc5737) 文档专用地址，与 `robots/pal-tiago/deploy/webots-aibox/*.example` 里的占位符一致，按实际替换）：
 
 ```text
 x86   = 192.0.2.10   （主机 PC，运行仿真与 driver）
 AiBOX = 192.0.2.20   （运行 Robonix 系统组件）
 ```
 
-下文把 x86 简称“主机”，AiBOX 简称“板子”。部署目录 `examples/webots-aibox/` **随仓库自带**，无需手工拼装，要填的只有两台机器的事实（IP、ssh 别名、VLM 凭据）。
+下文把 x86 简称“主机”，AiBOX 简称“板子”。部署目录 `robots/pal-tiago/deploy/webots-aibox/` **随仓库自带**，无需手工拼装，要填的只有两台机器的事实（IP、ssh 别名、VLM 凭据）。
 
 :::tip[与 x86 仿真 + Jetson 部署的区别]
 Jetson 方案（[x86 仿真 + Jetson 部署](/getting-started/jetson-x86-webots)）的数据面是 FastDDS；本方案两台机器都是 ROS 2 Humble + **rmw_zenoh_cpp**，由 sim 容器里的 Zenoh router 中转。Jetson 方案的部署目录需要手工拷贝拼装，本方案在仓库里直接给出。
@@ -27,10 +27,10 @@ Jetson 方案（[x86 仿真 + Jetson 部署](/getting-started/jetson-x86-webots)
 
 ```text
 AiBOX 板 (192.0.2.20)
-└── rbnx boot（来自 examples/webots-aibox/robonix_manifest.yaml）
+└── rbnx boot（来自 robots/pal-tiago/deploy/webots-aibox/robonix_manifest.yaml）
     ├── Atlas            0.0.0.0:50051   ← 主机 driver 经 ssh 注册到这里
     ├── Chronos                          （墙钟服务，Pilot 的 get_wall_time 后端，无独立端口）
-    ├── Soma             0.0.0.0:50091   （robot_yaml 用 examples/webots/soma.full.yaml）
+    ├── Soma             0.0.0.0:50091   （robot_yaml 用 robots/pal-tiago/deploy/webots/soma.full.yaml）
     ├── Executor         0.0.0.0:50061
     ├── Pilot            0.0.0.0:50071   → 调用外部 VLM（OpenAI 格式）
     ├── Liaison          0.0.0.0:50081
@@ -155,7 +155,7 @@ source "$HOME/.local/bin/env"
 清单里的 `scene` 服务在板载 NPU 上运行 DualMap 语义地图，boot 前要备齐以下资产（路径由部署目录 `boot.env` 的 `SCENE_DUALMAP_ROOT` / `SCENE_DUALMAP_NPU_DIR` / `SCENE_DUALMAP_CLIP_WEIGHTS` / `SCENE_DUALMAP_CLASSES` 约定；`boot.env` 以 `ROBONIX_SCENE_FORCE=native` 进入原生路径，启动阶段移交 `start_native.sh` 时不检查这些路径，checkout 等资产不对时失败发生在 scene 的激活阶段）：
 
 - **RKNN 图（开箱即用）**：从 DualMap fork 的 [`aibox-npu-bundle`](https://github.com/li041/DualMap/releases/tag/aibox-npu-bundle) release 下载四张固定 shape 的 fp16 `.rknn`（YOLO-World 检测、MobileSAM 编码/解码、CLIP ViT-B/32 视觉塔）及各自 `.weight`、`npu_meta.json` 与 `classes.txt`。bundle 以 RKNN3 Toolkit 1.0.4 构建（与板上固件 API 版本一致），实体 NPU 数值校验通过（四张图相似度 0.9998–1.0000），落到板上 `/root/robonix/dualmap/model/npu/` 即可，无需自行转换；
-- **RKNN 图（自行转换）**：`system/scene/scripts/make_aibox_npu_bundle.sh --classes-file <词表>` 一条命令完成整套导出（zoo CLIP 图、按词表烘焙的 yoloworld、复用的 MobileSAM 图，deploy 组装 bundle 与 `checksums.txt`）；`fetch_zoo_aibox_models.py` 与 `convert_aibox_models.py` 是其内部的阶段脚本，也可单独运行；来源、流程与校验方法见 examples/webots-aibox/README.md 的 [Scene NPU models](https://github.com/syswonder/robonix/blob/739f3d5bf4dada627d65ffb50224e0157e5aa899/examples/webots-aibox/README.md#scene-npu-models) 一节；
+- **RKNN 图（自行转换）**：`system/scene/scripts/make_aibox_npu_bundle.sh --classes-file <词表>` 一条命令完成整套导出（zoo CLIP 图、按词表烘焙的 yoloworld、复用的 MobileSAM 图，deploy 组装 bundle 与 `checksums.txt`）；`fetch_zoo_aibox_models.py` 与 `convert_aibox_models.py` 是其内部的阶段脚本，也可单独运行；来源、流程与校验方法见 robots/pal-tiago/deploy/webots-aibox/README.md 的 [Scene NPU models](https://github.com/syswonder/robonix/blob/dev/robots/pal-tiago/deploy/webots-aibox/README.md#scene-npu-models) 一节；
 - **DualMap checkout**：`/opt/dualmap`，须用 fork `li041/DualMap` 的 `c1a294d`（NPU 后端在此提交，upstream 没有）；
 - **类别表文件（随 bundle 自带）**：`classes.txt`，与四张图、`npu_meta.json` 一起落在板上 `/root/robonix/dualmap/model/npu/`，由 `deploy` 从烘焙进 YOLO-World 图的同一份词表生成，`boot.env` 的 `SCENE_DUALMAP_CLASSES` 指向它，因此运行时词表与图不可能漂移；自行转换 bundle 时同样由 `deploy` 产出。文件缺失时 scene 在激活阶段失败（`perception_dualmap.py` 抛 `FileNotFoundError`）；清单里 `perception.dualmap.classes` 非空时可覆盖它；
 - **CLIP 文本塔权重**：`/root/weights/clip/ViT-B-32.pt`（OpenAI 原版检查点，约 354 MB；文本塔在 CPU 上运行，bundle release 与 rknn-model-zoo 都不含它，需单独获取放置）；
@@ -197,7 +197,7 @@ ssh -o BatchMode=yes aibox-ubuntu 'command -v rbnx uv'
 
 ```bash
 cd ~/robonix
-bash examples/webots/sim/start.sh --world office.wbt
+bash robots/pal-tiago/deploy/webots/sim/start.sh --world office.wbt
 ```
 
 脚本直到打印 `[sim/start] live odom, RGB, and lidar data received` 才视为就绪（它在等待真实的传感器话题，而非容器进入 Up 状态）。之后脚本转入 `docker compose logs -f` 常驻；Ctrl-C 仅退出日志跟踪，仿真继续运行。重复执行是安全的（compose 复用运行中的容器），但**严禁启动第二个仿真**。
@@ -205,21 +205,21 @@ bash examples/webots/sim/start.sh --world office.wbt
 无显示器的服务器用 GPU headless 模式：
 
 ```bash
-WEBOTS_HEADLESS_MODE=nvidia bash examples/webots/sim/start.sh --world office.wbt
+WEBOTS_HEADLESS_MODE=nvidia bash robots/pal-tiago/deploy/webots/sim/start.sh --world office.wbt
 ```
 
 :::note[RViz]
-`start.sh` 会自动在容器内启动 rviz2（与栈共用同一数据面），默认配置（`rviz2_default.rviz`）里看的是 `/map` 与 `/scanner_normalized`。在 RViz 里发导航目标，目标发布到 `/rviz_goal_pose`，由 `goal_pose_relay.py` 转成导航栈消费的 `/goal_pose`。headless 服务器上如需在桌面查看，用 `ROBONIX_SIM_STREAM=1` 的浏览器串流模式，见 `examples/webots/sim/README.md`。
+`start.sh` 会自动在容器内启动 rviz2（与栈共用同一数据面），默认配置（`rviz2_default.rviz`）里看的是 `/map` 与 `/scanner_normalized`。在 RViz 里发导航目标，目标发布到 `/rviz_goal_pose`，由 `goal_pose_relay.py` 转成导航栈消费的 `/goal_pose`。headless 服务器上如需在桌面查看，用 `ROBONIX_SIM_STREAM=1` 的浏览器串流模式，见 `robots/pal-tiago/deploy/webots/sim/README.md`。
 :::
 
 ## 4. 板子上：部署目录与配置
 
-部署目录就是仓库里的 `examples/webots-aibox/`。要填的机器事实只有两处：跨机事实进 `remote.env`（板子部署目录内），板侧环境进 `/root/robonix/run/`（`boot.env` 按**绝对路径** source 它们）。这两处都不在 `.gitignore` 覆盖范围内，会以未跟踪文件出现在 `git status` 里，**不要提交它们**（`run/vlm.env` 含真实 API key）。
+部署目录就是仓库里的 `robots/pal-tiago/deploy/webots-aibox/`。要填的机器事实只有两处：跨机事实进 `remote.env`（板子部署目录内），板侧环境进 `/root/robonix/run/`（`boot.env` 按**绝对路径** source 它们）。这两处都不在 `.gitignore` 覆盖范围内，会以未跟踪文件出现在 `git status` 里，**不要提交它们**（`run/vlm.env` 含真实 API key）。
 
 ### 4.1 跨机事实：remote.env
 
 ```bash
-cd /root/robonix/examples/webots-aibox
+cd /root/robonix/robots/pal-tiago/deploy/webots-aibox
 cp remote.env.example remote.env
 ```
 
@@ -236,9 +236,9 @@ BOARD_ATLAS=192.0.2.20:50051     # 板子地址；主机 driver 据此注册到�
 
 ```bash
 mkdir -p /root/robonix/run
-cp examples/webots-aibox/webots-ubuntu.env.example /root/robonix/run/webots-ubuntu.env
-cp examples/webots-aibox/zenoh-aibox.json5.example /root/robonix/run/zenoh-aibox.json5
-cp examples/webots-aibox/vlm.env.example           /root/robonix/run/vlm.env
+cp robots/pal-tiago/deploy/webots-aibox/webots-ubuntu.env.example /root/robonix/run/webots-ubuntu.env
+cp robots/pal-tiago/deploy/webots-aibox/zenoh-aibox.json5.example /root/robonix/run/zenoh-aibox.json5
+cp robots/pal-tiago/deploy/webots-aibox/vlm.env.example           /root/robonix/run/vlm.env
 ```
 
 三个文件各有固定的读取方，把 `192.0.2.10` / `192.0.2.20` 换成真实地址即可：
@@ -255,7 +255,7 @@ cp examples/webots-aibox/vlm.env.example           /root/robonix/run/vlm.env
 
 ```bash
 ssh aibox    # 之后所有命令在板子的交互终端里
-cd /root/robonix/examples/webots-aibox
+cd /root/robonix/robots/pal-tiago/deploy/webots-aibox
 . ./boot.env
 rbnx build -f robonix_manifest.yaml
 rbnx boot -f robonix_manifest.yaml --no-update-check -v
@@ -281,7 +281,7 @@ rbnx boot -f robonix_manifest.yaml --no-update-check -v
 [  40.767] [ OK ]  nav2                ACTIVE
 [ 125.493] [ OK ]  scene               ACTIVE
 [ 132.010] [ OK ]  explore             INACTIVE
-✓ 10 component(s) up; logs under /root/robonix/examples/webots-aibox/rbnx-boot/logs
+✓ 10 component(s) up; logs under /root/robonix/robots/pal-tiago/deploy/webots-aibox/rbnx-boot/logs
 ```
 
 scene 是最慢的一层（本例 125 s）：ACTIVATE 耗时主要来自 CLIP 文本特征预计算，全部提示词与 40 类词汇在 CPU 上经过 CLIP 文本塔编码（~27 s），RKNN 图加载本身仅 ~5 s。这也是 `boot.env` 放宽 `ROBONIX_DRIVER_INIT_TIMEOUT_S` 的原因。explore 的 INACTIVE 是设计态，任务到来才激活。
@@ -329,7 +329,7 @@ Nav2 行为树的 `default_server_timeout`（BT 节点等待 action server 确�
 # 板子，部署目录内：
 rbnx shutdown
 # 主机，最后停仿真：
-bash ~/robonix/examples/webots/sim/stop.sh
+bash ~/robonix/robots/pal-tiago/deploy/webots/sim/stop.sh
 ```
 
 `rbnx shutdown` 先经 Atlas 逐个通知远端 driver，再执行各原语包的 stop 钩子（先终止主机上残留的 ssh 包裹进程，再清理容器内的 driver），最后反向停板上的系统组件并删除 `rbnx-boot/state.json`。重启等价于完整的 shutdown + boot 流程；单个 driver 崩溃后 boot 无法单独重启它，需要执行完整循环。

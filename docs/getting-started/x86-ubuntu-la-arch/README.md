@@ -488,11 +488,7 @@ EOF
 ### 2. 获取 + 构建 mapping
 
 ```bash
-mkdir -p ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache
-cd ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache
-git clone https://github.com/syswonder/service-map-rbnx
-
-cd service-map-rbnx
+cd ~/3A6000/robonix/services/mapping
 export PATH="$HOME/.cargo/bin:$PATH"
 
 docker tag robonix-osrf-ros:humble-desktop-full robonix-ros:humble-ros-base || true
@@ -508,16 +504,16 @@ pip install grpcio-tools
 ### 3. 启动 mapping
 
 ```bash
-cd ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache/service-map-rbnx
+cd ~/3A6000/robonix/services/mapping
 
 export RBNX_INSTANCE_NAME=mapping
-export RBNX_INVOCATION_CWD=/home/boneinscri/3A6000/robonix/examples/webots
+export RBNX_INVOCATION_CWD=/home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots
 export ROBONIX_ATLAS=192.168.100.10:50051
 export ROBONIX_ADVERTISE_HOST=192.168.100.1
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
 rbnx start \
-  -p /home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache/service-map-rbnx \
+  -p ~/3A6000/robonix/services/mapping \
   --endpoint 192.168.100.10:50051 \
   --config /home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots/mapping.yaml
 ```

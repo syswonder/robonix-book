@@ -365,7 +365,7 @@ for item in data["controllers"]:
 
 ### 自建部署如何加入 Gateway
 
-自建 Linux 部署可使用通用服务包。假设清单位于 `examples/my_robot/robonix_manifest.yaml`，将下面的条目加入已有 `service` 列表。按部署清单所在目录调整 `path`。先在未开放底盘控制的情况下验证连接，再按需加入上面的控制限制。
+自建 Linux 部署可使用通用服务包。假设清单位于 `robots/my_robot/robonix_manifest.yaml`，将下面的条目加入已有 `service` 列表。按部署清单所在目录调整 `path`。先在未开放底盘控制的情况下验证连接，再按需加入上面的控制限制。
 
 ```yaml
 service:
@@ -380,7 +380,7 @@ service:
 
 ```bash
 rbnx build -p services/client_gateway
-rbnx boot -f examples/my_robot/robonix_manifest.yaml
+rbnx boot -f robots/my_robot/robonix_manifest.yaml
 ```
 
 启动后[检查 Gateway](#检查-gateway)。相机帧率、并发限制和媒体服务等可选字段见 [Gateway 配置定义](https://github.com/syswonder/robonix/blob/dev/services/client_gateway/config.spec)。

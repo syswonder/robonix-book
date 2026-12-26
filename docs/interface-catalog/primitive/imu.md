@@ -26,7 +26,7 @@ IMU 原语反馈惯性测量（角速度、线加速度、姿态），`topic_out
 
 ## 九轴 IMU 航向 {/* #outdoor-heading */}
 
-[指南针能力约定](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/primitive/imu/compass.v1.toml) 为带指南针的 IMU 定义了独立的 `topic_out` 能力 `robonix/primitive/imu/compass`，使用 [`imu/msg/CompassHeading`](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/lib/imu/msg/CompassHeading.msg)。原有 `robonix/primitive/imu/imu` 仍传输姿态、角速度和线加速度。
+[指南针能力约定](https://github.com/syswonder/robonix/blob/dev/capabilities/primitive/imu/compass.v1.toml) 为带指南针的 IMU 定义了独立的 `topic_out` 能力 `robonix/primitive/imu/compass`，使用 [`imu/msg/CompassHeading`](https://github.com/syswonder/robonix/blob/dev/capabilities/lib/imu/msg/CompassHeading.msg)。原有 `robonix/primitive/imu/imu` 仍传输姿态、角速度和线加速度。
 
 | 字段 | 读取规则 |
 | --- | --- |

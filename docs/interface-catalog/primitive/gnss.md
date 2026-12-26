@@ -4,7 +4,7 @@ title: 全球导航卫星系统（GNSS）
 
 # 全球导航卫星系统（GNSS）
 
-本页介绍 [GNSS 能力约定](https://github.com/syswonder/robonix/tree/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/primitive/gnss)。升级时，G70 原语、建图和定位服务须使用同一版中央消息定义，并重新生成绑定。下表的话题来自 Ranger 的定位运行配置，其他部署通过 Atlas 查找同一提供方的能力。
+本页介绍 [GNSS 能力约定](https://github.com/syswonder/robonix/tree/dev/capabilities/primitive/gnss)。升级时，G70 原语、建图和定位服务须使用同一版中央消息定义，并重新生成绑定。下表的话题来自 Ranger 的定位运行配置，其他部署通过 Atlas 查找同一提供方的能力。
 
 | 能力约定 ID（`topic_out`） | ROS 2 消息 | Ranger 话题 | 含义 |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ title: 全球导航卫星系统（GNSS）
 ## 判断定位数据是否可用
 
 - `header.stamp` 是状态发布时间。定位数据的时效要分别检查 `fix_age_s` 和 `velocity_age_s`。接收机没有定位解时仍会发布状态。
-- 以 [`GnssStatus.msg`](https://github.com/syswonder/robonix/blob/6a35780a0e27ed6c66a880754131053bc7290d7a/capabilities/lib/gnss/msg/GnssStatus.msg) 的 `state` 判断解质量。实时动态差分定位（RTK）的固定解为 `STATE_RTK_FIXED`，浮点解为 `STATE_RTK_FLOAT`。`receiver_quality` 供诊断，两者的枚举值不同。
+- 以 [`GnssStatus.msg`](https://github.com/syswonder/robonix/blob/dev/capabilities/lib/gnss/msg/GnssStatus.msg) 的 `state` 判断解质量。实时动态差分定位（RTK）的固定解为 `STATE_RTK_FIXED`，浮点解为 `STATE_RTK_FLOAT`。`receiver_quality` 供诊断，两者的枚举值不同。
 - 在 `fix_stamp_valid` 和 `velocity_stamp_valid` 为真时分别读取 `fix_stamp` 和 `velocity_stamp`。用 `velocity_matches_fix` 判断是否同一历元。`speed_accuracy_mps` 为接收机报告的水平测速精度，未知时为 `NaN`。
 - `correction_age_s` 表示原语上次收到差分数据距今的秒数，`corrections_fresh` 表示差分流是否新鲜。`differential_age_s` 来自接收机报告，不能用来替代前者。
 
