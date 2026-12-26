@@ -9,7 +9,7 @@
 </div>
 
 :::tip[使用 Jetson 真机或需要手动安装？]
-本页仅保留最短可跑通路径。若你在 **NVIDIA Jetson JetPack（arm64）** 上部署、需要分步手动安装，或想了解预构建 Docker 镜像与国内加速链路，请看[环境安装与镜像](./installation.md)。
+本页仅保留 Ubuntu x86 仿真最短可跑通路径。若你在 **NVIDIA Jetson（Orin / NX / Nano / Xavier，JetPack 5.x / 6.x）** 上安装，请直接看[NVIDIA Jetson 安装与真机配置指南](./jetson-install.md)；Ubuntu 手动安装与镜像原理见[环境安装与镜像](./installation.md)。
 :::
 
 ## 1. 一键安装与自检
@@ -112,7 +112,8 @@ bash sim/stop.sh
 ## 接下来看什么
 
 - **[图形客户端使用指南](./client.md)**：跨机局域网部署、底盘速度与安全控制、电脑麦克风语音路由、自定义 Studio 面板与排错。
-- **[环境安装与镜像](./installation.md)**：Jetson JetPack（arm64）真机配置、分步手动安装、预构建 Docker 镜像机制、模型目录与维护命令。
+- **[NVIDIA Jetson 安装与真机配置指南](./jetson-install.md)**：JetPack 5/6 实机完整安装流程（一键与分步手动、NVMe 迁移、NVIDIA Docker、ROS 2 Humble + Zenoh、CAN/相机权限与排错）。
+- **[环境安装与镜像](./installation.md)**：Ubuntu / Debian 分步手动安装、预构建 Docker 镜像机制、模型目录与维护命令。
 - **[Webots 仿真进阶与排错](./webots-guide.md)**：切换 5 套内置仿真场景、无桌面浏览器推流、RViz2 交互、语音设备与常见报错排查。
 - **[AI 编程助手开发](./ai-agent-ide.md)**：通过 DeepSeek Harness 插件或 MCP（Codex / Claude Code / Antigravity / Qoder / Trae / Cursor）编写与调试技能。
 - **[接入真实机器人](../integration-guide/vendor-onboarding.md)**：将新本体接入 Robonix 并完成真机验收。

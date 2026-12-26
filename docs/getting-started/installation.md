@@ -47,6 +47,7 @@ rbnx doctor --online
 :::note[Jetson 专项说明]
 - `rbnx doctor` 会自动校验 JetPack 版本、NVIDIA Docker runtime、剩余磁盘空间（建议根分区 ≥ 25 GiB）与代理设置。
 - 运行 `services/mapping` 或 `services/navigation` 时，预构建镜像默认使用 `dev-jetpack-arm64` / `dev-arm64`；如需在 Jetson 宿主机原生 ROS 2 上运行无容器版本，可使用对应包的 `package_manifest.jetson-native.yaml`。
+- **完整 Jetson 手动安装与实机踩坑指南**（NVMe 迁 Docker `data-root`、RT 内核 `iptables: false`、宿主机原生 ROS 2 Humble + `rmw_zenoh_cpp`、CAN / udev 权限、Swap 与完整排错），见 **[NVIDIA Jetson 安装与真机配置指南](./jetson-install.md)**。
 - 如需让 Jetson / AiBOX 运行系统层并与 PC 端 Webots 协同，参考 [x86 仿真 + Jetson 部署](./jetson-x86-webots/README.md)。
 :::
 
