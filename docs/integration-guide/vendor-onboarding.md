@@ -626,13 +626,12 @@ primitive:
 
 ### 6.1 建图
 
-从 [`service-map-rbnx/config/rtabmap_params.template.yaml`](https://github.com/syswonder/service-map-rbnx/blob/main/config/rtabmap_params.template.yaml) 复制一份到本体仓库 `config/rtabmap_params.yaml`，然后基于传感器位置、频率、噪声、机器人 footprint 和计算平台调参。上游 template 只供复制，运行时不会自动加载。
+从主仓库 [`services/mapping/config/rtabmap_params.template.yaml`](https://github.com/syswonder/robonix/blob/dev/services/mapping/config/rtabmap_params.template.yaml) 复制一份到本体部署目录 `config/rtabmap_params.yaml`，再结合传感器安装位置、频率、机器人 footprint 和算力平台调参（模板文件运行时不会自动加载）。
 
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     manifest: package_manifest.yaml
     config:
       params_file: config/rtabmap_params.yaml
@@ -648,18 +647,15 @@ service:
 
 底盘里程计接入不是只填一个提供方 ID。底盘原语必须同时发布 `nav_msgs/Odometry` 和一致的 `odom → base_link` TF；当前 RTAB-Map 路径在传感器时间戳通过 TF 取外部里程位姿，并只发布 `map → odom`。完整数据流、模板参数含义和验证命令见[建图参数与里程计接入](../components/mapping.md#接入新传感器后的验证顺序)。
 
-参考实现为 [`service-map-rbnx`](https://github.com/syswonder/service-map-rbnx)。`algo` 省略时使用默认且推荐的 `rtabmap`；也可显式选择 `dlio` 或 `fastlio2`。目前只有 RTAB-Map 路径持续维护。DLIO 和 FAST-LIO2 不保证兼容其最新上游版本；当前参考实现中的 `fastlio2` 还被标记为漂移故障，仅用于诊断和复现。新本体应先使用 RTAB-Map 完成接入和验收，再根据传感器与平台条件评估其他算法。
-
-旧 `rtabmap_profile` 和 `sensors` 仍可用于迁移并产生警告；新部署不得依赖它们。
+建图服务已内置于主仓库 [`services/mapping`](https://github.com/syswonder/robonix/tree/dev/services/mapping)（室外 GNSS 路网建图见 [`services/mapping_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/mapping_outdoor)）。`algo` 默认为 `rtabmap`（支持 2D/3D 雷达与 RGB-D 传感器）；纯 2D 激光雷达与 CPU 环境也可使用持续维护的 `slam_toolbox`。新本体优先基于 `rtabmap` 或 `slam_toolbox` 完成接入和验收。
 
 ### 6.2 导航
 
-从 [`service-navigation-rbnx/config/nav2_params.example.yml`](https://github.com/syswonder/service-navigation-rbnx/blob/main/config/nav2_params.example.yml) 复制一份到本体仓库 `config/nav2_params.yaml`，再将 footprint、速度与加速度、代价地图、规划器、控制器、目标检查器和行为树参数与真实底盘对齐。`params_file` 的相对路径以 `robonix_manifest.yaml` 所在目录为基准：
+从主仓库 [`services/navigation/config/nav2_params.example.yml`](https://github.com/syswonder/robonix/blob/dev/services/navigation/config/nav2_params.example.yml) 复制一份到本体部署目录 `config/nav2_params.yaml`，再将 footprint、速度与加速度、代价地图、规划器、控制器、目标检查器和行为树参数与真实底盘对齐。`params_file` 的相对路径以 `robonix_manifest.yaml` 所在目录为基准：
 
 ```yaml
   - name: nav2
-    url: https://github.com/syswonder/service-navigation-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
     manifest: package_manifest.yaml
     config:
       params_file: config/nav2_params.yaml
@@ -673,9 +669,7 @@ service:
 
 自定义行为树保存在部署仓库，并通过 `bt_xml_file` 引用。Nav2 参数文件中对应的行为树路径必须写为 `__ROBONIX_BT_XML__`，Navigation 才会把占位符替换成部署文件的绝对路径。只设置 `bt_xml_file` 不会切换行为树。
 
-全部字段、默认值和弃用项以 Navigation 仓库根目录的 [`config.spec`](https://github.com/syswonder/service-navigation-rbnx/blob/main/config.spec) 为准；Nav2 参数语义参考 [Nav2 配置指南](https://docs.nav2.org/rolling/configuration_and_development/configuration_guide/)。
-
-旧 `params_profile` 仍可用于迁移并产生警告；新部署不得依赖它。
+全部字段与默认值见主仓库 [`services/navigation/config.spec`](https://github.com/syswonder/robonix/blob/dev/services/navigation/config.spec)；Nav2 参数语义参考 [Nav2 配置指南](https://docs.nav2.org/rolling/configuration_and_development/configuration_guide/)。
 
 ### 6.3 场景服务
 

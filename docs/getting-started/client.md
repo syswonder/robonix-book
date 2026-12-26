@@ -258,7 +258,7 @@ Pilot 进程或主机重启后，继续使用原会话可能触发未完成的�
 
 ### 使用电脑的麦克风和扬声器
 
-Webots 示例已包含 `audio_client_bridge`。自建部署需要在 `primitive` 列表中加入[客户端音频桥](https://github.com/syswonder/primitive-audio-client-bridge-rbnx)。Client 从 Atlas 发现桥接端口。
+Webots 示例已包含 `audio_client_bridge`。自建部署需要在 `primitive` 列表中加入[客户端音频桥](https://github.com/syswonder/robonix/tree/dev/primitives/audio/client_bridge)。Client 从 Atlas 发现桥接端口。
 
 1. 打开 `Settings` → `Audio`，点击 `Refresh`。
 2. 在 `Session Route` 的 `Input Provider` 和 `Output Provider` 中选择 `audio_client_bridge`。若要用机器人本机设备，选择 `audio_driver`。

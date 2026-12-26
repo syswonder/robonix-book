@@ -194,14 +194,14 @@ package_manifest.jetson-docker.yaml
 
 ### 2.1 `config.spec`
 
-`config.spec` 位于软件包根目录，声明部署清单中 `config:` 字段接受的配置模式。Robonix 1.2 统一采用带 `specVersion: 1` 的**严格模式（Strict Schema）**——它是一个以 YAML 书写的 JSON Schema 子集：
+`config.spec` 位于软件包根目录，声明部署清单中 `config:` 字段接受的配置模式。Robonix 统一采用带 `specVersion: 1` 的**严格模式（Strict Schema）**——它是一个以 YAML 书写的 JSON Schema 子集：
 
 - **Robonix Hub / Console 配置编辑器**解析 `specVersion: 1` 自动生成可视化配置表单、默认值占位符、密钥隐藏、分组折叠菜单和跨实例 Provider 选择器；
 - **主仓库 CI（`Packages / Manifests & Robots`）**自动校验每个 `config.spec` 的 YAML 合法性与顶层结构；
 - **提供方代码**仍是最终权威，必须在 `on_init` 中校验收到的配置值并返回可定位的错误。
 
 :::note[后向兼容：自由文本模式]
-早期未声明 `specVersion: 1` 的软件包仍允许保留带注释的 `config:` 示例 YAML（自由文本模式）。编辑器会原样展示文件内容并在存在顶层 `config:` 映射时提取初始示例，但无法自动生成类型化表单。所有新软件包与 Robonix 1.2 主仓库内置包都应使用 `specVersion: 1`。
+早期未声明 `specVersion: 1` 的软件包仍允许保留带注释的 `config:` 示例 YAML（自由文本模式）。编辑器会原样展示文件内容并在存在顶层 `config:` 映射时提取初始示例，但无法自动生成类型化表单。所有新软件包与 Robonix 主仓库内置包都应使用 `specVersion: 1`。
 :::
 
 #### 顶层字段
@@ -379,8 +379,7 @@ service:
     config: {}
 
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     manifest: package_manifest.yaml
     config:
       params_file: config/rtabmap_params.yaml
@@ -488,11 +487,7 @@ robot-acme-rover/
     └── nav2_params.yaml
 ```
 
-Mapping 上游的 `config/rtabmap_params.template.yaml` 只作为复制起点，运行时不会自动加载。Mapping 会把相对 `params_file` 按部署目录解析，并允许 `rtabmap_params` 做少量最终覆盖。旧 `rtabmap_profile` 和 `sensors` 仍可兼容读取并输出迁移提示。
-
-导航服务同样从部署目录解析相对 `params_file`。该文件必须包含完整的 Nav2 参数。使用自定义行为树时，将 `bt_xml_file` 指向部署仓库内的 XML，并在 Nav2 参数文件对应的 BehaviorTree 路径中写入 `__ROBONIX_BT_XML__`；导航服务只会在该占位符出现时注入 `bt_xml_file`，仅设置字段不会切换行为树。使用三维雷达时，通过 `provider_ids.scan_cloud` 绑定点云提供方，并显式配置 `scan_projection`；原生二维激光雷达则使用 `provider_ids.scan`，不需要投影配置。
-
-`params_profile`、`rtabmap_profile` 等旧字段只用于已有部署迁移。兼容代码会继续读取已知旧值并打印迁移提示；新部署应保存本体参数文件并使用 `params_file`。
+建图（`services/mapping`）与导航（`services/navigation`）均按部署目录解析相对路径 `params_file`，并在各自本体目录下维护完整的 `rtabmap_params.yaml` 与 `nav2_params.yaml`（主仓库模板仅作复制起点，运行时不会自动加载）。建图支持通过 `rtabmap_params` 做少量字段覆盖；导航如需自定义行为树，将 `bt_xml_file` 指向部署目录内的 XML 并在 Nav2 参数中写入 `__ROBONIX_BT_XML__` 占位符。使用三维激光雷达导航时，通过 `provider_ids.scan_cloud` 绑定点云提供方并配置 `scan_projection`；原生二维激光雷达直接绑定 `provider_ids.scan`。
 
 完整配置面以所用软件包版本的 README、`config.spec` 和实际解析代码为准；没有 `config.spec` 时，应先向上游补齐说明，再把字段写入部署手册。
 

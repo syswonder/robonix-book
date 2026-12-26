@@ -176,7 +176,7 @@ PY
 ```bash
 cd ~/robonix
 export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-bash examples/webots/sim/start.sh --tiago-variant lite
+bash robots/pal-tiago/deploy/webots/sim/start.sh --tiago-variant lite
 ```
 
 环境变量必须在启动 sim 的同一个 shell 里设置：容器内的 Webots ROS 2 进程从它继承数据面实现，和板子保持一致。
@@ -187,7 +187,7 @@ bash examples/webots/sim/start.sh --tiago-variant lite
 docker ps | grep robonix_tiago_sim
 ```
 
-**预期结果：** `robonix_tiago_sim` 处于 Up 状态。sim 容器把主机的 `examples/webots` 挂载到 `/robonix_pkgs`，后面第 4 节的 ssh 包裹脚本就是到这里面拉起 driver 的。
+**预期结果：** `robonix_tiago_sim` 处于 Up 状态。sim 容器把主机的 `robots/pal-tiago/deploy/webots` 挂载到 `/robonix_pkgs`，后面第 4 节的 ssh 包裹脚本就是到这里面拉起 driver 的。
 
 ## 4. 板子上：创建部署目录
 
@@ -199,8 +199,8 @@ webots-jetson/
 ├── boot.env                # 板侧环境变量，唯一事实来源（§4.4）
 ├── remote.env              # 跨机事实：主机 IP / 容器名 / atlas 地址（§4.2）
 ├── soma.yaml               # 机器人语义描述（拷贝并改 urdf 路径）
-├── urdf/tiago_webots.urdf  # 拷贝自 examples/webots/urdf/
-├── config/{rtabmap,nav2}_params.yaml   # 拷贝自 examples/webots/config/
+├── urdf/tiago_webots.urdf  # 拷贝自 robots/pal-tiago/deploy/webots/urdf/
+├── config/{rtabmap,nav2}_params.yaml   # 拷贝自 robots/pal-tiago/deploy/webots/config/
 └── primitives/tiago_{chassis,camera,lidar,health}/
     ├── package_manifest.yaml   # 拷贝原包，替换 build/start/stop 三行
     └── scripts/{remote_build,start,stop}.sh   # ssh 包裹脚本（§4.3）
@@ -285,7 +285,7 @@ pkill 的 driver 模块名按软件包替换，看主机上对应软件包 `scri
 
 ```bash
 cd ~/robonix/examples/webots-jetson/primitives/$PKG
-cp ~/robonix/examples/webots/primitives/$PKG/package_manifest.yaml .
+cp ~/robonix/robots/pal-tiago/deploy/webots/primitives/$PKG/package_manifest.yaml .
 cat >> package_manifest.yaml <<'EOF'
 # Jetson 混合部署：清单留在板上供 Soma 监督，build/start/stop 经 ssh 包裹
 # 到主机执行（driver 代码 = 主机 checkout，sim 容器 bind-mount）。
@@ -334,7 +334,7 @@ EOF
 从官方示例复制后打四个补丁，差异都集中在 `system:` 块：
 
 ```bash
-cp ~/robonix/examples/webots/robonix_manifest.yaml \
+cp ~/robonix/robots/pal-tiago/deploy/webots/robonix_manifest.yaml \
    ~/robonix/examples/webots-jetson/robonix_manifest.yaml
 ```
 
@@ -442,7 +442,7 @@ tegrastats --interval 2000
 ```bash
 # ── 启动（按顺序）──
 # 主机：起仿真
-export RMW_IMPLEMENTATION=rmw_fastrtps_cpp && bash ~/robonix/examples/webots/sim/start.sh
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp && bash ~/robonix/robots/pal-tiago/deploy/webots/sim/start.sh
 # 板子：起全栈
 cd ~/robonix/examples/webots-jetson && source boot.env && rbnx boot --no-update-check
 
@@ -450,7 +450,7 @@ cd ~/robonix/examples/webots-jetson && source boot.env && rbnx boot --no-update-
 # 板子：停全栈
 rbnx shutdown
 # 主机：停仿真
-bash ~/robonix/examples/webots/sim/stop.sh
+bash ~/robonix/robots/pal-tiago/deploy/webots/sim/stop.sh
 ```
 
 正常关闭应先 `rbnx shutdown` 让各组件走完生命周期，再停仿真。`shutdown` 报 stale process groups 的处理见排错一节。

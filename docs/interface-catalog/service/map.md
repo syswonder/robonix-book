@@ -43,11 +43,11 @@ title: 空间地图
 
 外部里程计模式下，底盘原语同时提供 `nav_msgs/Odometry` 和 `odom → base_link` TF；当前 RTAB-Map 参考实现在传感器时间戳查询 TF，而不是再同步一份 `/odom` 订阅。Mapping 负责发布 `map → odom`。详细配置、参数表和验证命令见[建图参数与里程计接入](../../components/mapping.md#接入新传感器后的验证顺序)。
 
-参考实现为 [`service-map-rbnx`](https://github.com/syswonder/service-map-rbnx/tree/ce4092a1bee8847d6314af957f0225c8371d9aa6)。`algo` 默认并推荐 `rtabmap`，也可选择 `dlio` 或 `fastlio2`。目前只有 RTAB-Map 路径持续维护；DLIO 和 FAST-LIO2 不保证兼容其最新上游版本，当前参考实现还将 `fastlio2` 标记为漂移故障，仅保留用于诊断和复现。机器人部署保存完整 `config/rtabmap_params.yaml`，并在建图服务的 `config.params_file` 中引用。共享仓库模板不会在运行时隐式加载。命名地图持久化目前只支持 RTAB-Map：`map_mode: mapping` 建图后调用 `save_map(map_id)`，`map_mode: localization` 配合已有 `map_id` 加载不可变副本并保持地图坐标系稳定。
+参考实现位于主仓库 [`services/mapping`](https://github.com/syswonder/robonix/tree/dev/services/mapping)（室外 GNSS 路网建图与定位见 [`services/mapping_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/mapping_outdoor) 与 [`services/localization_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/localization_outdoor)）。`algo` 默认使用 `rtabmap`（支持 2D/3D 雷达与 RGB-D，数据库持久化），也支持 `slam_toolbox`（面向 2D 激光雷达与纯 CPU，支持位姿图序列化、增量建图与检查点恢复），两者均为持续维护路径；`dlio` 与 `fastlio2` 仅作为固定 LiDAR-Inertial 遗留路径保留，不支持定位模式。机器人部署可在 `config.params_file` 中指定本机 `config/rtabmap_params.yaml`；调用 `save_map(map_id)` 与 `load_map(map_id)` 可在建图与定位模式间复用持久化地图。
 
 输出话题的适配面覆盖各个 `algo`，但地图数据库、`pose_estimate`、模式切换和重置的实现直接调用 RTAB-Map 数据库或 ROS 服务。选择 DLIO 或 FAST-LIO2 时不能假设这些管理 RPC 可用，应按响应中的 `ok` 和 `detail` 处理失败。
 
-> 实现文档：[README（部署、`params_file`、传感器绑定与兼容迁移）](https://github.com/syswonder/service-map-rbnx/blob/ce4092a1bee8847d6314af957f0225c8371d9aa6/README.md) · [`config.spec`（全部 instance 配置、类型、默认值与约束）](https://github.com/syswonder/service-map-rbnx/blob/ce4092a1bee8847d6314af957f0225c8371d9aa6/config.spec) · [实现注册](https://github.com/syswonder/service-map-rbnx/blob/ce4092a1bee8847d6314af957f0225c8371d9aa6/src/mapping_rbnx/atlas_bridge.py)
+> 实现文档：[README（部署、`params_file` 与传感器绑定）](https://github.com/syswonder/robonix/blob/dev/services/mapping/README.md) · [`config.spec`（全部配置字段、类型与默认值）](https://github.com/syswonder/robonix/blob/dev/services/mapping/config.spec) · [实现注册](https://github.com/syswonder/robonix/blob/dev/services/mapping/src/mapping_rbnx/atlas_bridge.py)
 
 RTAB-Map 参数名、默认值和上游说明以 [`Parameters.h`](https://github.com/introlab/rtabmap/blob/master/corelib/include/rtabmap/core/Parameters.h) 为准。以 service 提供的 template 为起点，在 deployment 的 YAML 中增加或修改本体所需参数；运行时只读取这份 deployment 文件，不隐式叠加上游配置。
 
@@ -57,4 +57,4 @@ RTAB-Map 参数名、默认值和上游说明以 [`Parameters.h`](https://github
 ## 参考
 
 - RTAB-Map 论文：Labbé M, Michaud F。[RTAB-Map as an open-source lidar and visual simultaneous localization and mapping library for large-scale and long-term online operation](https://doi.org/10.1002/rob.21831)。*Journal of Field Robotics*, 2018。
-- 建图服务实现：[syswonder/service-map-rbnx](https://github.com/syswonder/service-map-rbnx)。
+- 建图服务实现：主仓库 [`services/mapping`](https://github.com/syswonder/robonix/tree/dev/services/mapping) 与室外建图 [`services/mapping_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/mapping_outdoor)。

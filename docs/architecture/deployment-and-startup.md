@@ -15,8 +15,7 @@
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     manifest: package_manifest.jetson-native.yaml
     config:
       params_file: config/rtabmap_params.yaml
@@ -219,10 +218,10 @@ Webots 示例需要先启动仿真，再构建和启动 Robonix：
 
 ```bash
 # 终端 1：Webots、ROS 2 通信图、Zenoh 路由器和 RViz
-bash examples/webots/sim/start.sh
+bash robots/pal-tiago/deploy/webots/sim/start.sh
 
 # 终端 2：Robonix
-cd examples/webots
+cd robots/pal-tiago/deploy/webots
 export VLM_BASE_URL=https://api.openai.com/v1
 export VLM_API_KEY=...
 export VLM_MODEL=...
@@ -250,7 +249,7 @@ rbnx shutdown
 前台 `rbnx boot` 也可用 `Ctrl-C` 停止。Webots 仿真结束后再运行：
 
 ```bash
-bash examples/webots/sim/stop.sh
+bash robots/pal-tiago/deploy/webots/sim/stop.sh
 ```
 
 该脚本只停止两样东西：Webots 示例自己的 Compose 项目，以及启动脚本记录的 RViz2 进程。它不停止 Atlas、Pilot、能力提供方或其他 Robonix 进程，因此不能代替 `rbnx shutdown`。真实机器人部署应使用 `rbnx shutdown`。受管关闭依次尝试 Driver `CMD_SHUTDOWN`、可选的 `stop:` hook，再以 SIGTERM/SIGKILL 终止受管进程组。没有额外外部资源的软件包可以省略 `stop:`；创建了脱离受管进程组的守护进程、容器或设备会话时，必须由 Driver 或 `stop:` 可靠清理。

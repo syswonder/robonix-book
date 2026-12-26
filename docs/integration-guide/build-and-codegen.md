@@ -261,7 +261,7 @@ rbnx update -f robonix_manifest.yaml
 更新单个源码检出：
 
 ```bash
-rbnx update -p rbnx-boot/cache/service-map-rbnx
+rbnx update -p rbnx-boot/cache/EXTERNAL_PACKAGE
 ```
 
 `rbnx update` 先获取远端并显示差异，再询问 `y/N`。它只执行快进更新；源码检出已分叉时会跳过或报错，不会强制重置，也不会覆盖本地修改。更新后重新运行 `rbnx build -f robonix_manifest.yaml`。

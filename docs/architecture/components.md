@@ -46,9 +46,9 @@ Executor 将能力约定、调用参数和身份信息交给 Sentinel 判定。�
 
 Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 Soma 进程的启动配置。当前实现只强制要求可读取的 `urdf.path` 和非空 `robot.id`；若声明 `robot.footprint`，还会校验它能形成包围本体原点的有限多边形。部件树、提供方 ID、能力路径、尺寸和描述等字段会作为原始 YAML 保留，但不会被 Soma 逐项验证。完整的编写规则与示例见[机器人本体接入指南](../integration-guide/vendor-onboarding.md#32-创建-somayaml)，`system.soma` 的进程配置和自动注入规则见[系统部署与启动流程](deployment-and-startup.md#soma-sidecar-与进程配置)。
 
-## 主仓库目录与组织结构（Robonix 1.2）
+## 主仓库目录与组织结构
 
-自 Robonix 1.2 起，`syswonder/robonix` 主仓库采用统一的 Monorepo 结构，同时托管操作系统核心运行时、标准能力契约、以及官方维护的内置原语、服务、技能和参考本体部署：
+自 Robonix 起，`syswonder/robonix` 主仓库采用统一的 Monorepo 结构，同时托管操作系统核心运行时、标准能力契约、以及官方维护的内置原语、服务、技能和参考本体部署：
 
 ```text
 robonix/

@@ -20,4 +20,4 @@
 
 [室外定位使用的 GNSS](./gnss.md) 和 [九轴 IMU 航向](./imu.md#outdoor-heading) 单独列出，不计入上表的手册基线。
 
-当前 Webots Tiago Lite 部署提供底盘、RGB-D 相机、2D 激光雷达和音频，不提供机械臂、IMU 或 3D 点云；机器人描述由模拟器已有的 `robot_state_publisher` 负责，健康原语由具体硬件部署提供。Webots 内置 primitive 位于 `examples/webots/primitives/`。可跨机器人复用的实现应放在独立软件包仓库中，例如 [ALSA 音频原语](https://github.com/syswonder/primitive-audio-driver-rbnx) 和 [客户端音频桥](https://github.com/syswonder/primitive-audio-client-bridge-rbnx)。
+当前 Webots Tiago Lite 部署提供底盘、RGB-D 相机、2D 激光雷达和音频，不提供机械臂、IMU 或 3D 点云；机器人描述由模拟器已有的 `robot_state_publisher` 负责，健康原语由具体硬件部署提供。Webots 内置 primitive 位于 `robots/pal-tiago/deploy/webots/primitives/`。可跨机器人复用的共享原语统一沉淀在主仓库 `primitives/` 目录，例如 [ALSA 音频原语](https://github.com/syswonder/robonix/tree/dev/primitives/audio/alsa) 和 [客户端音频桥](https://github.com/syswonder/robonix/tree/dev/primitives/audio/client_bridge)。

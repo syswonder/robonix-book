@@ -31,11 +31,11 @@ title: 导航
 
 `navigate(goal: geometry_msgs/PoseStamped)` 返回提供方分配的 `run_id`，消费方用它通过 `navigate/status` / `navigate/cancel` 寻址同一个目标。`detail` 只是一句人类可读的说明（接受或拒绝的原因），不是结构化数据，消费方不应解析其内容。
 
-参考实现为 [`service-navigation-rbnx`](https://github.com/syswonder/service-navigation-rbnx/tree/b1a923a25cb3bf75554b861fceb605a190ae641b)。它把 `navigate`、`navigate/status`、`navigate/cancel` 接到 Nav2 的 `navigate_to_pose` 动作；`provider_ids` 必须绑定地图、底盘里程计和激光雷达。使用三维激光雷达时，改绑 `scan_cloud` 并显式配置 `scan_projection`。机器人部署仓库必须保存完整 `config/nav2_params.yaml` 并通过 `config.params_file` 引用；可用 `bt_xml_file` 指定本体行为树。共享仓库的 `config/nav2_params.example.yml` 只是中性模板，不是机器人配置组合。
+参考实现位于主仓库 [`services/navigation`](https://github.com/syswonder/robonix/tree/dev/services/navigation)（室外导航见 [`services/navigation_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/navigation_outdoor)）。它把 `navigate`、`navigate/status`、`navigate/cancel` 接到 Nav2 的 `navigate_to_pose` 动作；`provider_ids` 必须绑定地图、底盘里程计和激光雷达。使用三维激光雷达时，改绑 `scan_cloud` 并显式配置 `scan_projection`。机器人部署仓库必须保存完整 `config/nav2_params.yaml` 并通过 `config.params_file` 引用；可用 `bt_xml_file` 指定本体行为树。共享仓库的 `config/nav2_params.example.yml` 只是中性模板，不是机器人配置组合。
 
 缺少所选提供方时，`Driver(CMD_INIT)` 返回 `Deferred`；配置无效或 Nav2 启动失败时返回错误并清理子进程。部署程序应区分这两类结果，不能把 `Deferred` 当成已可导航。
 
-> 实现文档：[README（部署目标、`params_file`、3D lidar 与兼容迁移）](https://github.com/syswonder/service-navigation-rbnx/blob/b1a923a25cb3bf75554b861fceb605a190ae641b/README.md) · [`config.spec`（全部 instance 配置、类型、默认值与约束）](https://github.com/syswonder/service-navigation-rbnx/blob/b1a923a25cb3bf75554b861fceb605a190ae641b/config.spec) · [实现注册](https://github.com/syswonder/service-navigation-rbnx/blob/b1a923a25cb3bf75554b861fceb605a190ae641b/nav2_wrapper/atlas_bridge.py)
+> 实现文档：[README（部署目标、`params_file` 与 3D 雷达配置）](https://github.com/syswonder/robonix/blob/dev/services/navigation/README.md) · [`config.spec`（全部配置字段、类型与默认值）](https://github.com/syswonder/robonix/blob/dev/services/navigation/config.spec) · [实现注册](https://github.com/syswonder/robonix/blob/dev/services/navigation/nav2_wrapper/atlas_bridge.py)
 
 各 server 与 plugin 的参数见 Nav2 官方 [Configuration Guide](https://docs.nav2.org/rolling/configuration_and_development/configuration_guide/)。本体尺寸、footprint、costmap、planner 和 controller 的实机调优见 [Tuning Guide](https://docs.nav2.org/rolling/configuration_and_development/tuning_guide/)。
 
@@ -43,4 +43,4 @@ title: 导航
 ## 参考
 
 - Nav2 论文：Macenski S, Martín F, White R, Clavero J G。[The Marathon 2: A Navigation System](https://doi.org/10.1109/IROS45743.2020.9341207)。*IEEE/RSJ IROS*, 2020。
-- 导航服务实现：[syswonder/service-navigation-rbnx](https://github.com/syswonder/service-navigation-rbnx)。
+- 导航服务实现：主仓库 [`services/navigation`](https://github.com/syswonder/robonix/tree/dev/services/navigation) 与室外导航 [`services/navigation_outdoor`](https://github.com/syswonder/robonix/tree/dev/services/navigation_outdoor)。

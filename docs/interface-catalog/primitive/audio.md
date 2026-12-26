@@ -35,7 +35,7 @@ ALSA 参考实现按部署配置、环境变量、自动探测的顺序选择设
 ```yaml
 primitive:
   - name: audio_driver
-    url: https://github.com/syswonder/primitive-audio-driver-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/primitives/audio/alsa
     branch: main
     config:
       mic_device: "null"
@@ -57,7 +57,7 @@ head -c 48000 /dev/zero \
 
 参考实现：
 
-- [ALSA 音频原语](https://github.com/syswonder/primitive-audio-driver-rbnx)：使用机器人 Linux 主机上的麦克风和扬声器。
-- [客户端音频桥](https://github.com/syswonder/primitive-audio-client-bridge-rbnx)：由 Robonix Client 连接机器人，并提供客户端电脑上的麦克风和扬声器。
+- [ALSA 音频原语](https://github.com/syswonder/robonix/tree/dev/primitives/audio/alsa)：使用机器人 Linux 主机上的麦克风和扬声器。
+- [客户端音频桥](https://github.com/syswonder/robonix/tree/dev/primitives/audio/client_bridge)：由 Robonix Client 连接机器人，并提供客户端电脑上的麦克风和扬声器。
 
 Robonix 源码树只在 Webots 部署清单中通过远程 `main` 分支引用这两个软件包，不包含它们的 `package_manifest.yaml` 或实现源码。部署后应以 `rbnx caps -v` 的实际注册结果确认可用接口，不能只根据上面的仓库链接推断运行时能力。

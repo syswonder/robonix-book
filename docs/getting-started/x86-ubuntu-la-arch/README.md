@@ -380,7 +380,7 @@ sudo systemctl restart docker
 没有 NVIDIA runtime 就先用 CPU：
 
 ```bash
-ROBONIX_FORCE_CPU=1 bash examples/webots/sim/start.sh --tiago-variant lite
+ROBONIX_FORCE_CPU=1 bash robots/pal-tiago/deploy/webots/sim/start.sh --tiago-variant lite
 ```
 
 ### 3. 安装 rbnx
@@ -400,7 +400,7 @@ rbnx --version
 
 ```bash
 cd ~/3A6000/robonix
-bash examples/webots/sim/start.sh --tiago-variant lite
+bash robots/pal-tiago/deploy/webots/sim/start.sh --tiago-variant lite
 ```
 
 确认容器：
@@ -431,17 +431,17 @@ export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 ### 1. 构建驱动
 
 ```bash
-rbnx build -p examples/webots/primitives/tiago_camera
-rbnx build -p examples/webots/primitives/tiago_lidar
-rbnx build -p examples/webots/primitives/tiago_chassis
-rbnx build -p examples/webots/services/simple_nav
+rbnx build -p robots/pal-tiago/deploy/webots/primitives/tiago_camera
+rbnx build -p robots/pal-tiago/deploy/webots/primitives/tiago_lidar
+rbnx build -p robots/pal-tiago/deploy/webots/primitives/tiago_chassis
+rbnx build -p robots/pal-tiago/deploy/webots/services/simple_nav
 ```
 
 ### 2. 启动 camera
 
 ```bash
 RBNX_INSTANCE_NAME=tiago_camera rbnx start \
-  -p examples/webots/primitives/tiago_camera \
+  -p robots/pal-tiago/deploy/webots/primitives/tiago_camera \
   --endpoint 192.168.100.10:50051
 ```
 
@@ -449,7 +449,7 @@ RBNX_INSTANCE_NAME=tiago_camera rbnx start \
 
 ```bash
 RBNX_INSTANCE_NAME=tiago_lidar rbnx start \
-  -p examples/webots/primitives/tiago_lidar \
+  -p robots/pal-tiago/deploy/webots/primitives/tiago_lidar \
   --endpoint 192.168.100.10:50051
 ```
 
@@ -457,7 +457,7 @@ RBNX_INSTANCE_NAME=tiago_lidar rbnx start \
 
 ```bash
 RBNX_INSTANCE_NAME=tiago_chassis rbnx start \
-  -p examples/webots/primitives/tiago_chassis \
+  -p robots/pal-tiago/deploy/webots/primitives/tiago_chassis \
   --endpoint 192.168.100.10:50051
 ```
 
@@ -472,10 +472,10 @@ RBNX_INSTANCE_NAME=tiago_chassis rbnx start \
 ！！！！注意将下面的params_file换为实际的绝对路径！！！。
 
 ```bash
-cat > ~/3A6000/robonix/examples/webots/mapping.yaml <<'EOF'
+cat > ~/3A6000/robonix/robots/pal-tiago/deploy/webots/mapping.yaml <<'EOF'
 use_sim_time: true
 occupancy_sources: [lidar, depth]
-params_file: /home/boneinscri/3A6000/robonix/examples/webots/config/rtabmap_params.yaml
+params_file: /home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots/config/rtabmap_params.yaml
 
 sensor_providers:
   lidar2d: tiago_lidar
@@ -488,8 +488,8 @@ EOF
 ### 2. 获取 + 构建 mapping
 
 ```bash
-mkdir -p ~/3A6000/robonix/examples/webots/rbnx-boot/cache
-cd ~/3A6000/robonix/examples/webots/rbnx-boot/cache
+mkdir -p ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache
+cd ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache
 git clone https://github.com/syswonder/service-map-rbnx
 
 cd service-map-rbnx
@@ -508,7 +508,7 @@ pip install grpcio-tools
 ### 3. 启动 mapping
 
 ```bash
-cd ~/3A6000/robonix/examples/webots/rbnx-boot/cache/service-map-rbnx
+cd ~/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache/service-map-rbnx
 
 export RBNX_INSTANCE_NAME=mapping
 export RBNX_INVOCATION_CWD=/home/boneinscri/3A6000/robonix/examples/webots
@@ -517,9 +517,9 @@ export ROBONIX_ADVERTISE_HOST=192.168.100.1
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
 rbnx start \
-  -p /home/boneinscri/3A6000/robonix/examples/webots/rbnx-boot/cache/service-map-rbnx \
+  -p /home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots/rbnx-boot/cache/service-map-rbnx \
   --endpoint 192.168.100.10:50051 \
-  --config /home/boneinscri/3A6000/robonix/examples/webots/mapping.yaml
+  --config /home/boneinscri/3A6000/robonix/robots/pal-tiago/deploy/webots/mapping.yaml
 ```
 
 等出现 `Driver(CMD_ACTIVATE) → mapping ok`。
@@ -532,7 +532,7 @@ rbnx start \
 
 ```bash
 grep -n "ADVERTISE_HOST" \
-  ~/3A6000/robonix/examples/webots/services/simple_nav/scripts/start.sh
+  ~/3A6000/robonix/robots/pal-tiago/deploy/webots/services/simple_nav/scripts/start.sh
 ```
 
 应该看到：
@@ -553,7 +553,7 @@ export ROBONIX_SIM_ATLAS=192.168.100.10:50051
 export ROBONIX_ADVERTISE_HOST=192.168.100.1
 export RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
-rbnx start -p examples/webots/services/simple_nav \
+rbnx start -p robots/pal-tiago/deploy/webots/services/simple_nav \
   --endpoint 192.168.100.10:50051
 ```
 

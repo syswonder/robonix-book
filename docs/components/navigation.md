@@ -8,7 +8,7 @@ title: 导航服务使用指南
 
 接口清单与载荷定义在[导航接口页](../interface-catalog/service/navigation.md)，本页不重复。
 
-本页依据 [`service-navigation-rbnx`](https://github.com/syswonder/service-navigation-rbnx) 的 [`2af0841a`](https://github.com/syswonder/service-navigation-rbnx/tree/2af0841a) 编写。该仓库独立于 Robonix 主仓库演进，字段和默认值以它自己的 [`config.spec`](https://github.com/syswonder/service-navigation-rbnx/blob/2af0841a/config.spec) 为准。
+导航服务已内置于 Robonix 主仓库 [`services/navigation`](https://github.com/syswonder/robonix/tree/dev/services/navigation)，全部配置字段与默认值见 [`config.spec`](https://github.com/syswonder/robonix/blob/dev/services/navigation/config.spec)。
 
 ## 服务负责什么
 
@@ -23,7 +23,7 @@ title: 导航服务使用指南
 ```yaml
 service:
   - name: nav2
-    url: https://github.com/syswonder/service-navigation-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
     branch: main
     config:
       params_file: config/nav2_params.yaml

@@ -8,7 +8,7 @@ title: 建图与定位服务使用指南
 
 接口清单与载荷定义见[空间地图接口页](../interface-catalog/service/map.md)。
 
-本页依据 [`service-map-rbnx`](https://github.com/syswonder/service-map-rbnx) 的 [`5cc3e836`](https://github.com/syswonder/service-map-rbnx/tree/5cc3e8369fa590e8489e86c97c70942b6fc42549) 编写。该仓库独立于 Robonix 主仓库演进，部署依赖、配置字段和默认值见该版本的[中文 README](https://github.com/syswonder/service-map-rbnx/blob/5cc3e8369fa590e8489e86c97c70942b6fc42549/README.zh-CN.md)与 [`config.spec`](https://github.com/syswonder/service-map-rbnx/blob/5cc3e8369fa590e8489e86c97c70942b6fc42549/config.spec)。
+建图服务已内置于 Robonix 主仓库 [`services/mapping`](https://github.com/syswonder/robonix/tree/dev/services/mapping)，部署依赖、配置字段和默认值见 [README](https://github.com/syswonder/robonix/blob/dev/services/mapping/README.md) 与 [`config.spec`](https://github.com/syswonder/robonix/blob/dev/services/mapping/config.spec)。
 
 ## 服务负责什么
 
@@ -84,7 +84,7 @@ ssh -N -L 8091:127.0.0.1:8091 ROBOT_USER@ROBOT_HOST
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     config:
       algo: rtabmap
       sensor_providers:
@@ -113,7 +113,7 @@ RTAB-Map 每次以 `map_mode: mapping` 启动时都创建空地图。若服务�
 
 Docker 和原生部署默认关闭 RTAB-Map 的桌面可视化窗口。在无显示器的机器人上，也可以在启动 Robonix 前设置环境变量 `MAPPING_ENABLE_VIZ=false`，显式关闭该窗口。建图 Web 界面仍可使用。
 
-需要定制参数时，将模板复制到机器人部署目录下的 `config/rtabmap_params.yaml`，并在服务的 `config` 中添加 `params_file: config/rtabmap_params.yaml`。再用 `rtabmap_params` 覆盖少数与当前机器人有关的值，例如滤除机身回波所用的 `Grid/FootprintLength` 和 `Grid/FootprintWidth`。[RTAB-Map 参数模板](https://github.com/syswonder/service-map-rbnx/blob/5cc3e8369fa590e8489e86c97c70942b6fc42549/config/rtabmap_params.template.yaml)
+需要定制参数时，将模板复制到机器人部署目录下的 `config/rtabmap_params.yaml`，并在服务的 `config` 中添加 `params_file: config/rtabmap_params.yaml`。再用 `rtabmap_params` 覆盖少数与当前机器人有关的值，例如滤除机身回波所用的 `Grid/FootprintLength` 和 `Grid/FootprintWidth`。[RTAB-Map 参数模板](https://github.com/syswonder/robonix/blob/dev/services/mapping/config/rtabmap_params.template.yaml)
 
 - 用 `Grid/RangeMin` 和 `Grid/RangeMax` 设置参与建图的传感器距离范围，用 `Grid/CellSize` 设置栅格分辨率。
 - `Grid/RayTracing` 决定是否沿激光束更新空闲栅格。设为 `true` 时，RTAB-Map 可以把雷达与回波之间经过的格子标为空闲。例如箱子移走后，雷达扫到后面的墙，地图就可以清除箱子原来留下的障碍记录。设为 `false` 时会关闭这种更新方式，仍可利用地面回波等观测标记空地。
@@ -122,9 +122,9 @@ Docker 和原生部署默认关闭 RTAB-Map 的桌面可视化窗口。在无显
 
   | 部署与雷达 | 示例取值 | 取值依据 |
   | --- | --- | --- |
-  | Webots TIAGo，模拟 Hokuyo 二维雷达 | `true` | Webots 的默认部署使用 SLAM Toolbox。切换到 RTAB-Map 并通过 `params_file` 加载这份配置后，射线追踪可沿激光束更新障碍移走后露出的空地。[Webots 建图参数](https://github.com/syswonder/robonix/blob/a9785926ed9d95bca0da2a0213a5048439f301ea/examples/webots/config/rtabmap_params.yaml) |
+  | Webots TIAGo，模拟 Hokuyo 二维雷达 | `true` | Webots 的默认部署使用 SLAM Toolbox。切换到 RTAB-Map 并通过 `params_file` 加载这份配置后，射线追踪可沿激光束更新障碍移走后露出的空地。[Webots 建图参数](https://github.com/syswonder/robonix/blob/dev/robots/pal-tiago/deploy/webots/config/rtabmap_params.yaml) |
   | Lite3，Livox MID-360 三维雷达 | `true` | 该部署用 MID-360 点云生成二维占据栅格，并开启射线追踪更新空闲区域。更换输入或点云处理方式后重新验证。[Lite3 建图参数](https://github.com/syswonder/robot-deep_robotics-lite3/blob/main/config/rtabmap_params.yaml) |
-  | Go2，Unitree UniLiDAR 三维雷达 | `false` | 每批点云覆盖的方向少且不固定，逐批做射线追踪容易画出放射状的空地。该配置可用地面回波标记已观测到的空闲区域。[Go2 建图参数](https://github.com/syswonder/robot-unitree-go2/blob/main/config/rtabmap_params.yaml) |
+  | Go2，Unitree UniLiDAR 三维雷达 | `false` | 每批点云覆盖的方向少且不固定，逐批做射线追踪容易画出放射状的空地。该配置可用地面回波标记已观测到的空闲区域。[Go2 建图参数](https://github.com/syswonder/robonix/blob/dev/robots/unitree-go2/config/rtabmap_params.yaml) |
 
   上表的 Lite3 和 Go2 参数文件已经设置了 `Grid/Sensor` 和 `Grid/FromDepth`。如果将其中一份用作 `params_file`，请从部署清单的 `config` 中删去 `occupancy_sources`，否则地图服务初始化会报错。
 
@@ -144,7 +144,7 @@ Docker 和原生部署默认关闭 RTAB-Map 的桌面可视化窗口。在无显
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     config:
       algo: slam_toolbox
       sensor_providers:
@@ -249,13 +249,13 @@ mapping_base_map_id: demo-map
 
 在 `Maps → Edit grid` 修改障碍、自由或未知单元并保存栅格版本。栅格编辑保留地图几何和原生位姿图。SLAM Toolbox 在已保存地图定位时，通过地图能力发布有效编辑栅格（当前话题为 `/robonix/map/navigation_grid`）。导航和场景应通过能力解析该话题，显式订阅 `/map` 的 Nav2 静态层等配置需同步更新。建图使用实时栅格。RTAB-Map 的编辑结果可用于导出。
 
-正在执行的初始化使用开始时的栅格版本，更新后可重新加载或定位。备份地图时一并保留 `.grid-edits`。版本操作见 [栅格编辑参考](https://github.com/syswonder/service-map-rbnx/blob/5cc3e8369fa590e8489e86c97c70942b6fc42549/docs/grid-editor.md)。
+正在执行的初始化使用开始时的栅格版本，更新后可重新加载或定位。备份地图时一并保留 `.grid-edits`。版本操作见 [栅格编辑参考](https://github.com/syswonder/robonix/blob/dev/services/mapping/docs/grid-editor.md)。
 
 ## 地图文件与运行时操作
 
 每份正式地图保存在 `<maps>/<map_id>/`，包括 `meta.yaml`、`occupancy.pgm`、`occupancy.yaml`、`occupancy.png` 和算法专用文件。RTAB-Map 使用 `rtabmap.db`，SLAM Toolbox 使用 `posegraph.posegraph` 和 `posegraph.data`。加载要求算法匹配且专用文件齐全。保存使用新地图 ID，已有 ID 会被拒绝。
 
-程序可通过 Atlas 调用 `save_map`、`list_maps`、`load_map`、`pose_estimate` 和 `switch_mode` 等能力。检查响应的 `ok` 和 `detail`，涉及异步定位时还应等待位姿就绪。SLAM Toolbox 的 `get_pose_candidates` 返回当前定位的缓存候选，使用前核对 `map_id` 和 `generation`。空列表可出现在搜索、验证或完成阶段。续建、检查点和区域重建另有 Web API。持久化地图坐标的消费者应跟踪地图生命周期的身份和 `generation`，在加载、重置或新会话后检查旧坐标是否仍适用。接口见 [空间地图](../interface-catalog/service/map.md)和 [地图服务能力说明](https://github.com/syswonder/service-map-rbnx/blob/5cc3e8369fa590e8489e86c97c70942b6fc42549/CAPABILITY.md)。
+程序可通过 Atlas 调用 `save_map`、`list_maps`、`load_map`、`pose_estimate` 和 `switch_mode` 等能力。检查响应的 `ok` 和 `detail`，涉及异步定位时还应等待位姿就绪。SLAM Toolbox 的 `get_pose_candidates` 返回当前定位的缓存候选，使用前核对 `map_id` 和 `generation`。空列表可出现在搜索、验证或完成阶段。续建、检查点和区域重建另有 Web API。持久化地图坐标的消费者应跟踪地图生命周期的身份和 `generation`，在加载、重置或新会话后检查旧坐标是否仍适用。接口见 [空间地图](../interface-catalog/service/map.md)和 [地图服务能力说明](https://github.com/syswonder/robonix/blob/dev/services/mapping/CAPABILITY.md)。
 
 ## 接入新传感器后的验证顺序
 

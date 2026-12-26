@@ -4,7 +4,7 @@ title: 执行器
 <span id="executor-robonixsystemexecutor"></span>
 # 执行器（Executor）
 
-执行器接收规划器产出的执行方案，按照 RTDL 的 `sequence`、`parallel` 和 `do` 结构调度，并以事件流返回执行结果。当前外部 `do` 调用只走MCP；目标为执行器自身时执行进程内置工具。gRPC 用于下表的方案控制面和技能的 `Driver(CMD_ACTIVATE)` 激活，执行器不直接读写 ROS 2 话题。安全监督器（Sentinel）尚未实现，能力分发链路当前不会经过其策略检查，详见[系统组件](../../architecture/components.md)。
+执行器接收规划器产出的执行方案，按照 RTDL 的 `sequence`、`parallel` 和 `do` 结构调度，并以事件流返回执行结果。当前外部 `do` 调用只走MCP；目标为执行器自身时执行进程内置工具。gRPC 用于下表的方案控制面和技能的 `Driver(CMD_ACTIVATE)` 激活，执行器不直接读写 ROS 2 话题。安全监督器（Sentinel，`robonix-sentinel`）作为独立系统服务运行，通过双向 `CheckCall` 契约与执行器解耦协作；在部署清单中启用 `system.sentinel` 并配置 `system.executor.sentinel_provider_id`（或启动参数 `--sentinel-provider-id`）后，能力调用会经过策略校验与运行时监控，详见[系统组件](../../architecture/components.md)。
 
 能力约定 TOML 在 `capabilities/system/executor/`，IDL 文件在 `capabilities/lib/executor/` 与 `capabilities/lib/module_health/`。
 

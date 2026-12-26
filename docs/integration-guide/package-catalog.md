@@ -1,10 +1,10 @@
 # 主仓库内置包与软件包目录
 
-## 1. Robonix 1.2 的职责划分
+## 1. Robonix 的职责划分
 
 > **主仓库收录准入原则**：进入 `syswonder/robonix` 内置目录的硬件驱动与机器人部署必须满足「市面上公开销售 + 提供公开 SDK / 开放协议 + 易于加挂」；技术体系封闭、不提供公开 SDK 或依赖不可公开分发的设备不合入主仓内置目录，仅可作为外部仓库或不开源适配案例维护。
 
-从 Robonix 1.2 开始，官方维护的通用软件包、参考整机部署与第三方社区生态采用清晰的双层组织方式：
+从 Robonix 开始，官方维护的通用软件包、参考整机部署与第三方社区生态采用清晰的双层组织方式：
 
 | 归属 | 托管位置 | 在 `robonix_manifest.yaml` 中的引用方式 | 发现与维护方式 |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@
 1. **主仓库是官方内置包的单一事实来源**：`syswonder/robonix` 内的所有 `primitives/`、`services/`、`skills/` 和 `robots/` 随核心运行时和标准能力契约同仓演进，避免跨仓库接口漂移；大型二进制模型/三维网格通过 **Robonix Hub 资产库**外置托管，不提交进 Git。
 2. **`catalog.yaml` 聚焦第三方生态**：对于已迁入 `syswonder/robonix` 主仓库的原语、服务、技能与参考本体，目录工具与 Hub 直接从主仓库自动扫描 `package_manifest.yaml`、`robonix_manifest.yaml` 与 `config.spec`，不再在 `catalog.yaml` 里重复维护；第三方厂商与社区独立仓库的登记与校验流程保持不变。
 
-## 2. 主仓库已收录的内置软件包（Robonix 1.2）
+## 2. 主仓库已收录的内置软件包（Robonix）
 
 以下列表与 `syswonder/robonix` 主仓库当前目录结构一致；每个软件包的配置参数、默认值与约束详见对应目录的 `config.spec`（语法见[软件包与部署清单规范 — `config.spec`](./packaging-spec.md#21-configspec)）。
 

@@ -917,8 +917,7 @@ primitive:
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     config:
       use_sim_time: true
       params_file: config/rtabmap_params.yaml
@@ -930,8 +929,7 @@ service:
         odom: my_chassis
 
   - name: nav2
-    url: https://github.com/syswonder/service-navigation-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
     config:
       params_file: config/nav2_params.yaml
       use_sim_time: true

@@ -6,12 +6,12 @@ hide_table_of_contents: true
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 379 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
+本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 425 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
 
 <details className="idl-package-index">
 <summary>展开 ROS package 索引</summary>
 
-[action_msgs](#action_msgs) · [actionlib_msgs](#actionlib_msgs) · [asr](#asr) · [audio](#audio) · [builtin_interfaces](#builtin_interfaces) · [camera](#camera) · [chassis](#chassis) · [chronos](#chronos) · [composition_interfaces](#composition_interfaces) · [diagnostic_msgs](#diagnostic_msgs) · [drone](#drone) · [executor](#executor) · [geometry_msgs](#geometry_msgs) · [gripper](#gripper) · [hand](#hand) · [health](#health) · [keystone](#keystone) · [liaison](#liaison) · [lidar](#lidar) · [lifecycle](#lifecycle) · [lifecycle_msgs](#lifecycle_msgs) · [map](#map) · [memgraph](#memgraph) · [memory](#memory) · [module_health](#module_health) · [nav_msgs](#nav_msgs) · [navigation](#navigation) · [perception](#perception) · [pilot](#pilot) · [quadruped](#quadruped) · [rcl_interfaces](#rcl_interfaces) · [rosgraph_msgs](#rosgraph_msgs) · [semantic_map](#semantic_map) · [sensor_msgs](#sensor_msgs) · [sentinel](#sentinel) · [shape_msgs](#shape_msgs) · [soma](#soma) · [speech](#speech) · [statistics_msgs](#statistics_msgs) · [std_msgs](#std_msgs) · [std_srvs](#std_srvs) · [stereo_msgs](#stereo_msgs) · [test_msgs](#test_msgs) · [trajectory_msgs](#trajectory_msgs) · [tts](#tts) · [unique_identifier_msgs](#unique_identifier_msgs) · [verifier](#verifier) · [visualization_msgs](#visualization_msgs) · [vitals](#vitals) · [voiceprint](#voiceprint)
+[action_msgs](#action_msgs) · [actionlib_msgs](#actionlib_msgs) · [arm](#arm) · [asr](#asr) · [audio](#audio) · [builtin_interfaces](#builtin_interfaces) · [camera](#camera) · [chassis](#chassis) · [chronos](#chronos) · [clock_msgs](#clock_msgs) · [composition_interfaces](#composition_interfaces) · [diagnostic_msgs](#diagnostic_msgs) · [drone](#drone) · [executor](#executor) · [geometry_msgs](#geometry_msgs) · [gnss](#gnss) · [gripper](#gripper) · [hand](#hand) · [health](#health) · [imu](#imu) · [keystone](#keystone) · [liaison](#liaison) · [lidar](#lidar) · [lifecycle](#lifecycle) · [lifecycle_msgs](#lifecycle_msgs) · [map](#map) · [memgraph](#memgraph) · [memory](#memory) · [module_health](#module_health) · [nav_msgs](#nav_msgs) · [navigation](#navigation) · [outdoor_execution](#outdoor_execution) · [outdoor_map](#outdoor_map) · [outdoor_semantics](#outdoor_semantics) · [perception](#perception) · [pilot](#pilot) · [quadruped](#quadruped) · [rcl_interfaces](#rcl_interfaces) · [rosgraph_msgs](#rosgraph_msgs) · [semantic_map](#semantic_map) · [sensor_msgs](#sensor_msgs) · [sentinel](#sentinel) · [shape_msgs](#shape_msgs) · [soma](#soma) · [speech](#speech) · [statistics_msgs](#statistics_msgs) · [std_msgs](#std_msgs) · [std_srvs](#std_srvs) · [stereo_msgs](#stereo_msgs) · [test_msgs](#test_msgs) · [trajectory_msgs](#trajectory_msgs) · [tts](#tts) · [unique_identifier_msgs](#unique_identifier_msgs) · [verifier](#verifier) · [visualization_msgs](#visualization_msgs) · [vitals](#vitals) · [voiceprint](#voiceprint)
 
 </details>
 
@@ -188,6 +188,263 @@ string text
 # by an action server
 std_msgs/Header header
 GoalStatus[] status_list
+```
+
+## arm
+
+### ArmState `msg` {/* #arm-msg-armstate-msg */}
+
+`arm/msg/ArmState.msg`
+
+```rosidl
+# Acquisition time is Unix seconds, not time of delivery. Use instance_id
+# to reject observations from a previous provider process.
+# control_source: EXTERNAL or UNKNOWN. Only EXTERNAL permits external commands.
+# drive_state: ENABLED, DISABLED, NOT_APPLICABLE or UNKNOWN.
+# motion_state: IDLE, EXECUTING or UNKNOWN. fault_state: CLEAR, PRESENT or UNKNOWN.
+# Unrecognized values are unknown, never evidence of readiness.
+# When pose_valid, position_m (xyz) and the unit quaternion describe
+# controlled_frame_id in frame_id. Otherwise ignore both pose arrays.
+# Positions and optional velocities follow joint_names in radians and rad/s.
+string instance_id
+float64 sampled_at_unix_s
+string control_source
+string drive_state
+string motion_state
+string fault_state
+string[] faults
+string frame_id
+string controlled_frame_id
+bool pose_valid
+float64[] position_m
+float64[] quaternion_xyzw
+string[] joint_names
+float64[] positions_rad
+float64[] velocities_rad_s
+```
+
+### CancelMotion `srv` {/* #arm-srv-cancelmotion-srv */}
+
+`arm/srv/CancelMotion.srv`
+
+```rosidl
+# Select exactly one run_id or request_id in this operation family.
+# IDs must not be reused across provider restarts. Reject stale or
+# unknown IDs without affecting the currently active run.
+# Do not stop an unrelated run. Cancellation is idempotent; accepted alone
+# does not confirm standstill. Query status to obtain the final outcome.
+string run_id
+string request_id
+---
+bool ok
+string message
+bool accepted
+bool stopped
+string state
+```
+
+### Enable `srv` {/* #arm-srv-enable-srv */}
+
+`arm/srv/Enable.srv`
+
+```rosidl
+# Set the requested drive state without toggling, clearing faults or moving.
+# ok reports request handling; confirmed requires measured agreement.
+bool enabled
+---
+bool ok
+string message
+bool confirmed
+```
+
+### ExecuteTrajectory `srv` {/* #arm-srv-executetrajectory-srv */}
+
+`arm/srv/ExecuteTrajectory.srv`
+
+```rosidl
+# Preserve the named joint order and timing of the supplied trajectory.
+# Require a nonempty path with finite values, complete positions and strictly
+# increasing nonnegative times. Reject unsupported interpolation or optional
+# fields. Apply speed scaling only once; use 1 for an already scaled path.
+# Follow the submission, retry and completion rules in MotionStatus.
+string request_id
+float64 deadline_unix_s
+string expected_instance_id
+string expected_configuration_revision
+trajectory_msgs/JointTrajectory trajectory
+float64 speed_scale
+---
+bool ok
+string message
+bool accepted
+string run_id
+string state
+string outcome
+```
+
+### GetArmInfo `srv` {/* #arm-srv-getarminfo-srv */}
+
+`arm/srv/GetArmInfo.srv`
+
+```rosidl
+# Change instance_id on restart and configuration_revision when the frame,
+# joint set, limits or motion configuration changes.
+# Joint names must be unique within this arm.
+# Limits follow joint_names; an empty pair of arrays means unavailable.
+# Advertise only supported operations by leaf name (e.g. move_joints).
+# Each motion operation includes its matching status and cancel endpoints.
+# enable_policy: REQUIRED or NOT_APPLICABLE. Never infer enable from IDLE.
+---
+bool ok
+string message
+string instance_id
+string configuration_revision
+string base_frame_id
+string controlled_frame_id
+string[] joint_names
+float64[] lower_limits_rad
+float64[] upper_limits_rad
+string[] operations
+string[] path_types
+string enable_policy
+```
+
+### GetArmState `srv` {/* #arm-srv-getarmstate-srv */}
+
+`arm/srv/GetArmState.srv`
+
+```rosidl
+# Read a single acquisition with the same semantics as the state stream.
+---
+bool ok
+string message
+arm/ArmState state
+```
+
+### MotionStatus `srv` {/* #arm-srv-motionstatus-srv */}
+
+`arm/srv/MotionStatus.srv`
+
+```rosidl
+# MoveJoints, MovePose and ExecuteTrajectory share these submission rules:
+# Require a nonempty request_id and finite speed_scale in (0, 1].
+# Before dispatch, require a finite Unix deadline in the next 300 seconds
+# and check any nonempty instance and configuration revision preconditions.
+# Reject a mismatch. Identical retries return the retained run; reject
+# changed parameters for a retained ID. Never dispatch an expired retry.
+# Acceptance does not establish arrival.
+#
+# Set exactly one of run_id or request_id. Lookup is read-only.
+# Clients generate unique request IDs. Providers issue unique run IDs.
+# Neither ID may be recycled across instances or operation families.
+# Retain active runs. Keep results until the later of the dispatch
+# deadline and 60 seconds after completion.
+# After that, expired records may return known=false. Reject new work
+# when capacity is full rather than evicting unexpired requests.
+# known=false or INDETERMINATE is not permission to replay a command.
+# state reports execution progress (PENDING, RUNNING) or a terminal result
+# (SUCCEEDED, FAILED, CANCELED, TIMEOUT). outcome independently reports
+# PENDING_RESULT, CONFIRMED or INDETERMINATE. Only confirmed success
+# establishes completion. Retained terminal results must not change.
+string run_id
+string request_id
+---
+bool ok
+string message
+bool known
+string run_id
+string request_id
+string state
+string outcome
+```
+
+### MoveJoints `srv` {/* #arm-srv-movejoints-srv */}
+
+`arm/srv/MoveJoints.srv`
+
+```rosidl
+# Specify every controlled joint exactly once, in any order. Match finite
+# positions in radians by name. Reject unknown joints and positions outside
+# joint limits before dispatch.
+# Follow the submission, retry and completion rules in MotionStatus.
+string request_id
+float64 deadline_unix_s
+string expected_instance_id
+string expected_configuration_revision
+string[] joint_names
+float64[] positions_rad
+float64 speed_scale
+---
+bool ok
+string message
+bool accepted
+string run_id
+string state
+string outcome
+```
+
+### MovePose `srv` {/* #arm-srv-movepose-srv */}
+
+`arm/srv/MovePose.srv`
+
+```rosidl
+# The target is the pose of controlled_frame_id expressed in frame_id.
+# Require finite x, y, z coordinates in metres and a unit xyzw quaternion. Reject
+# unsupported frames and path types; never substitute CONTROLLER_PTP
+# for CARTESIAN_LINEAR. A pose target does not fix a joint configuration.
+# Follow the submission, retry and completion rules in MotionStatus.
+string request_id
+float64 deadline_unix_s
+string expected_instance_id
+string expected_configuration_revision
+string frame_id
+string controlled_frame_id
+float64[] position_m
+float64[] quaternion_xyzw
+string path_type
+float64 speed_scale
+---
+bool ok
+string message
+bool accepted
+string run_id
+string state
+string outcome
+```
+
+### SolveIK `srv` {/* #arm-srv-solveik-srv */}
+
+`arm/srv/SolveIK.srv`
+
+```rosidl
+# Solve for the controlled frame reported by GetArmInfo. Supply finite x, y, z
+# in metres and a unit quaternion in frame_id. A solution does not certify
+# path feasibility or collision clearance. Never dispatch motion.
+string frame_id
+float64[] position_m
+float64[] quaternion_xyzw
+---
+bool ok
+string message
+string[] joint_names
+float64[] positions_rad
+```
+
+### Stop `srv` {/* #arm-srv-stop-srv */}
+
+`arm/srv/Stop.srv`
+
+```rosidl
+# Stop the arm, including queued motion. Acceptance alone is not a stop.
+# stopped requires both stationary_confirmed and queue_cleared.
+# Report false for any unconfirmed condition. This is not an emergency stop.
+---
+bool ok
+string message
+bool accepted
+bool stopped
+bool stationary_confirmed
+bool queue_cleared
 ```
 
 ## asr
@@ -423,6 +680,34 @@ uint32 nanosec
 
 ## camera
 
+### Capture `srv` {/* #camera-srv-capture-srv */}
+
+`camera/srv/Capture.srv`
+
+```rosidl
+# Capture a rectified color image with optional registered depth.
+# Return ok=false if any requested modality is unavailable. For RGB only,
+# leave images.depth empty and set depth_valid=false.
+bool require_depth
+---
+bool ok
+string message
+# The sensor and sample IDs identify the acquisition. Change the revision
+# when the image mode, calibration or rectification changes.
+string sensor_id
+string sample_id
+string calibration_revision
+# Both images use the color optical frame and the same Unix acquisition
+# stamp. Include clock uncertainty and any depth skew in the time bound.
+# Use rgb8, bgr8 or mono8 for color. Registered depth contains axial
+# distances in 32FC1 metres (nonfinite or nonpositive means invalid).
+camera/RGBD images
+bool depth_valid
+sensor_msgs/CameraInfo camera_info # Same header and dimensions as color.
+float64 timestamp_uncertainty_s
+float64 age_s # Sample age in seconds when the provider returned it.
+```
+
 ### GetCameraImage `srv` {/* #camera-srv-getcameraimage-srv */}
 
 `camera/srv/GetCameraImage.srv`
@@ -487,6 +772,30 @@ float64 angular_z
 float64 duration_sec
 float64 forward_m
 float64 rotate_deg
+```
+
+### SetGait `srv` {/* #chassis-srv-setgait-srv */}
+
+`chassis/srv/SetGait.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+string value
+---
+bool confirmed
+string detail
+```
+
+### SetMode `srv` {/* #chassis-srv-setmode-srv */}
+
+`chassis/srv/SetMode.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+string value
+---
+bool confirmed
+string detail
 ```
 
 ### Stop `srv` {/* #chassis-srv-stop-srv */}
@@ -709,6 +1018,73 @@ bool has_last_successful_refresh_steady
 uint64 last_successful_refresh_steady_ns
 bool has_failure
 chronos/msg/RefreshFailure failure
+```
+
+## clock_msgs
+
+### ClockStatus `msg` {/* #clock-msgs-msg-clockstatus-msg */}
+
+`clock_msgs/msg/ClockStatus.msg`
+
+```rosidl
+uint32 STATE_UNSPECIFIED=0
+uint32 STATE_LOCKED=1
+uint32 STATE_HOLDOVER=2
+uint32 STATE_UNSYNCED=3
+uint32 STATE_FAULT=4
+
+string domain_id
+uint64 generation
+uint64 sequence_id
+uint32 state
+string grandmaster_id
+uint32 observed_domain_number
+int64 master_offset_ns
+uint64 mean_path_delay_ns
+uint64 uncertainty_ns
+uint64 sample_age_ns
+string source
+string reason
+```
+
+### ClockStatusError `msg` {/* #clock-msgs-msg-clockstatuserror-msg */}
+
+`clock_msgs/msg/ClockStatusError.msg`
+
+```rosidl
+uint32 NONE=0
+uint32 UNKNOWN_DOMAIN=1
+uint32 STATUS_UNAVAILABLE=2
+uint32 INVALID_STATUS=3
+uint32 INCOMPATIBLE_TIME_SCALE=4
+uint32 INTERNAL=5
+
+uint32 code
+string message
+```
+
+### GetClockStatus `srv` {/* #clock-msgs-srv-getclockstatus-srv */}
+
+`clock_msgs/srv/GetClockStatus.srv`
+
+```rosidl
+uint32 schema_version
+string domain_id
+---
+bool ok
+ClockStatusError error
+ClockStatus status
+```
+
+### WatchClockStatus `srv` {/* #clock-msgs-srv-watchclockstatus-srv */}
+
+`clock_msgs/srv/WatchClockStatus.srv`
+
+```rosidl
+uint32 schema_version
+string domain_id
+---
+ClockStatus status
 ```
 
 ## composition_interfaces
@@ -1493,6 +1869,135 @@ std_msgs/Header header
 Wrench wrench
 ```
 
+## gnss
+
+### GnssStatus `msg` {/* #gnss-msg-gnssstatus-msg */}
+
+`gnss/msg/GnssStatus.msg`
+
+```rosidl
+# Status of one GNSS receiver for the latest navigation solution it reported.
+#
+# Providers publish this at least once per second, including while no position
+# solution exists, so consumers can tell a receiver that is alive but unfixed
+# from one that is disconnected or silent. The fix and velocity topic contracts
+# carry the measurements themselves; this message carries solution quality,
+# input ages, and the state of the receiver link and correction stream.
+#
+# Missing values are explicit: floating-point fields use NaN, integer and enum
+# fields use their *_UNKNOWN constant, and text fields are empty. A freshly
+# zero-initialized message is not a meaningful status; providers fill every
+# field on each publish.
+
+# Publish time on the provider clock; frame_id is the antenna frame used by
+# the fix stream.
+std_msgs/Header header
+
+# Solution state of the latest sample. This is the authoritative solution
+# quality field; consumers must use it and not re-derive quality elsewhere.
+uint8 STATE_NO_DATA = 0
+uint8 STATE_STALE = 1
+uint8 STATE_NO_FIX = 2
+uint8 STATE_SINGLE = 3
+uint8 STATE_DGPS = 4
+uint8 STATE_PPS = 5
+uint8 STATE_RTK_FIXED = 6
+uint8 STATE_RTK_FLOAT = 7
+uint8 STATE_DEAD_RECKONING = 8
+uint8 STATE_MANUAL = 9
+uint8 STATE_SIMULATION = 10
+uint8 STATE_UNKNOWN_QUALITY = 11
+uint8 state
+
+# GGA field 6 quality of the latest solution: 0 no fix, 1 single, 2 DGPS,
+# 3 PPS, 4 RTK fixed, 5 RTK float, 6 dead reckoning; other values are
+# receiver-specific. QUALITY_UNKNOWN when the receiver has not reported one.
+# Debugging aid only; consumers must use `state`.
+int8 QUALITY_UNKNOWN = -1
+int8 receiver_quality
+
+# Age in seconds on the provider clock: fix_age_s is the age of the latest
+# position sample (valid or not), measurement_age_s the age of the latest
+# receiver measurement. NaN before the first such sample.
+float64 fix_age_s
+float64 measurement_age_s
+
+# Satellites used and HDOP from the latest GGA. SATELLITES_UNKNOWN and NaN
+# when the receiver does not report them. HDOP must not be used to derive
+# position covariance.
+uint16 SATELLITES_UNKNOWN = 65535
+uint16 satellites
+float32 hdop
+
+# Age of the receiver's differential corrections (GGA field 13) in seconds;
+# NaN when not reported or when the receiver is not differential.
+float32 differential_age_s
+
+# Receiver UTC of the latest GGA exactly as reported (hhmmss.ss); empty when
+# absent.
+string utc_time
+
+# Stamp of the NavSatFix sample this status corresponds to; fix_stamp_valid is
+# false until the provider has published one.
+builtin_interfaces/Time fix_stamp
+bool fix_stamp_valid
+
+# Source of the position covariance in the corresponding NavSatFix sample:
+# whether the receiver reported it or the provider derived it. Consumers that
+# require receiver-reported accuracy check for COVARIANCE_SOURCE_RECEIVER.
+uint8 COVARIANCE_SOURCE_UNKNOWN = 0
+uint8 COVARIANCE_SOURCE_RECEIVER = 1
+uint8 COVARIANCE_SOURCE_DERIVED = 2
+uint8 position_covariance_source
+
+# Link to the receiver, transport-neutral. LINK_UP means the provider can
+# exchange data with the receiver; link_error carries the provider diagnostic
+# text when it is not up. Protocol-specific details and counters (serial
+# errors, malformed NMEA sentences) are provider diagnostics, not part of
+# this contract.
+uint8 LINK_UNKNOWN = 0
+uint8 LINK_UP = 1
+uint8 LINK_DOWN = 2
+uint8 link_state
+string link_error
+
+# Differential correction stream feeding the receiver, however it is
+# delivered (NTRIP, radio, vendor service). correction_age_s is the age of the
+# latest correction data received by the provider (NaN when none has
+# arrived); corrections_fresh is the provider's judgement that corrections
+# are current. Provider-specific phases and failures (connecting,
+# authentication, retry) map to CORRECTION_DOWN.
+uint8 CORRECTION_UNKNOWN = 0
+uint8 CORRECTION_DISABLED = 1
+uint8 CORRECTION_DOWN = 2
+uint8 CORRECTION_UP = 3
+uint8 correction_state
+float32 correction_age_s
+bool corrections_fresh
+
+# Age of the latest velocity sample on the provider clock; NaN when no sample
+# has been published. The velocity contract carries the sample with its
+# stamp and frame.
+float64 velocity_age_s
+
+# Stamp of the published TwistStamped sample. The stamp is usable while that
+# velocity is current and valid. A valid stamp can refer to a different
+# receiver epoch than fix_stamp, for example during asynchronous updates.
+builtin_interfaces/Time velocity_stamp
+bool velocity_stamp_valid
+bool velocity_matches_fix
+
+# Receiver-reported horizontal speed accuracy in m/s for velocity_stamp.
+# NaN if unavailable or if velocity_stamp_valid is false.
+float64 speed_accuracy_mps
+
+# Receiver measurement time in milliseconds for fix_stamp. Providers may use
+# an arbitrary origin and unwrap receiver clock rollovers. Repeated receiver
+# measurements keep the same value. Do not substitute ROS receipt time.
+uint64 solution_epoch_ms
+bool solution_epoch_valid
+```
+
 ## gripper
 
 ### GetGripperInfo `srv` {/* #gripper-srv-getgripperinfo-srv */}
@@ -1536,6 +2041,20 @@ float64 max_gripping_force_n    # Maximum achievable grip force per gripping fac
 bool grip_with_expected_object_width_supported
 # Grip accepts requests with expected_object_width_valid=false.
 bool grip_without_expected_object_width_supported
+```
+
+### GetGripperState `srv` {/* #gripper-srv-getgripperstate-srv */}
+
+`gripper/srv/GetGripperState.srv`
+
+```rosidl
+# Use the same measurement, validity flags and acquisition stamp as
+# gripper/state. An unknown or slipping grip is not an empty gripper.
+---
+bool ok
+string message
+gripper/GripperState state
+string[] faults
 ```
 
 ### GraspState `msg` {/* #gripper-msg-graspstate-msg */}
@@ -1656,6 +2175,16 @@ string message # Human-readable reason on rejection or dispatch failure.
 
 ## hand
 
+### ContactForce `msg` {/* #hand-msg-contactforce-msg */}
+
+`hand/msg/ContactForce.msg`
+
+```rosidl
+# One independently measured contact site, not a command or motor limit.
+string name      # Nonempty site identifier, stable within the device configuration.
+float64 force_n  # Finite, nonnegative normal contact force in newtons.
+```
+
 ### FingerState `msg` {/* #hand-msg-fingerstate-msg */}
 
 `hand/msg/FingerState.msg`
@@ -1693,6 +2222,27 @@ float64 value        # normalized [0,1]
 bool ok               # false = metadata unavailable (driver/hardware not ready)
 string message        # non-empty on failure: human-readable reason
 JointInfo[] joints    # every control axis; empty when ok=false -- do not read unless ok=true
+```
+
+### GetHandState `srv` {/* #hand-srv-gethandstate-srv */}
+
+`hand/srv/GetHandState.srv`
+
+```rosidl
+# One acquisition round, using the same normalized axes as hand/state_joint.
+# Return ok=false if positions, motion, fault status or acquisition time
+# are unavailable. Do not report command targets or cached data as new.
+---
+bool ok
+string message
+hand/JointState state       # Each hand/info axis exactly once, by name.
+float64 sampled_at_unix_s   # Start of acquisition in Unix seconds.
+bool moving                # Any axis moving; false does not establish contact.
+string[] faults            # Active device faults; empty when none are reported.
+# Optional measurements. False requires an empty array and means unavailable,
+# not zero force. Never substitute raw device units, current or torque limits.
+bool contact_forces_valid
+hand/ContactForce[] contacts  # Unique site names. Valid + empty: no contacts.
 ```
 
 ### JointInfo `msg` {/* #hand-msg-jointinfo-msg */}
@@ -1870,6 +2420,38 @@ float32 battery_percent      # battery percentage 0-100, -1 if no battery
 ```rosidl
 ---
 HealthState state            # server_stream: push 1 frame per cycle
+```
+
+## imu
+
+### CompassHeading `msg` {/* #imu-msg-compassheading-msg */}
+
+`imu/msg/CompassHeading.msg`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+
+# One heading sample produced by a compass-equipped IMU. The stamp is the
+# sample time in the provider's clock. frame_id identifies the IMU body frame;
+# use the mounting transform to obtain a vehicle heading.
+std_msgs/Header header
+
+# The heading reference is independent of the mounting frame. For a
+# north-referenced sample, zero is the named north direction and positive
+# angles are counterclockwise viewed from above (west is +pi/2).
+# A device reference uses its own zero, with the same positive direction.
+uint8 REFERENCE_UNKNOWN = 0
+uint8 REFERENCE_DEVICE = 1
+uint8 REFERENCE_MAGNETIC_NORTH = 2
+uint8 REFERENCE_TRUE_NORTH = 3
+uint8 reference
+
+# Angle in radians in [-pi, pi). NaN means unavailable; no frozen samples
+# are published as fresh data.
+float64 heading_rad
+
+# Heading variance, in rad^2; NaN when unavailable.
+float64 variance_rad2
 ```
 
 ## keystone
@@ -3233,6 +3815,303 @@ float64 effective_linear_speed_mps
 string scope
 string run_id
 string detail
+```
+
+## outdoor_execution
+
+### AdjustOutdoorSpeed `srv` {/* #outdoor-execution-srv-adjustoutdoorspeed-srv */}
+
+`outdoor_execution/srv/AdjustOutdoorSpeed.srv`
+
+```rosidl
+# robonix/service/navigation_outdoor/adjust_speed — adjust the session speed
+# limit for one terrain ("flat" or "stairs") by one step or reset to default.
+# Target terrain: "flat" or "stairs".
+string terrain
+# Adjustment direction: "faster", "slower", or "normal".
+string direction
+---
+bool ok
+string detail
+float64 flat_speed_mps
+float64 stairs_speed_mps
+float64 max_linear_speed_mps
+float64 min_linear_speed_mps
+float64 step_mps
+```
+
+### CalibrateHeading `srv` {/* #outdoor-execution-srv-calibrateheading-srv */}
+
+`outdoor_execution/srv/CalibrateHeading.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### Cancel `srv` {/* #outdoor-execution-srv-cancel-srv */}
+
+`outdoor_execution/srv/Cancel.srv`
+
+```rosidl
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 OutdoorNav contributors
+
+# Empty run_id cancels the current execution only.
+string run_id
+---
+bool accepted
+string detail
+```
+
+### FollowReference `srv` {/* #outdoor-execution-srv-followreference-srv */}
+
+`outdoor_execution/srv/FollowReference.srv`
+
+```rosidl
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 OutdoorNav contributors
+
+# The JSON request includes frame_id, reference_path, goal, and request_id.
+# arrival_tolerance_m and localization_grade are optional.
+# If supplied, map_id, version, and origin_wgs84 must appear together.
+# intervals require map identity and use cumulative distance on reference_path.
+string request_json
+---
+bool accepted
+string run_id
+string detail
+```
+
+### FollowReferenceStatus `srv` {/* #outdoor-execution-srv-followreferencestatus-srv */}
+
+`outdoor_execution/srv/FollowReferenceStatus.srv`
+
+```rosidl
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 OutdoorNav contributors
+string run_id
+---
+bool known
+string state
+string detail
+string status_json
+```
+
+### GetOutdoorSpeedLimit `srv` {/* #outdoor-execution-srv-getoutdoorspeedlimit-srv */}
+
+`outdoor_execution/srv/GetOutdoorSpeedLimit.srv`
+
+```rosidl
+# robonix/service/navigation_outdoor/get_speed_limit — read the configured and
+# current outdoor navigation speed limits without changing them.
+---
+bool ok
+string detail
+# Current session speed limit on flat ground, in metres per second (m/s).
+float64 flat_speed_mps
+# Current session speed limit on stairs, in metres per second (m/s).
+float64 stairs_speed_mps
+# Deployment hard ceiling shared across terrains, in metres per second (m/s).
+float64 max_linear_speed_mps
+# Lower bound for session speed limits, in metres per second (m/s).
+float64 min_linear_speed_mps
+# Step increment used by adjust_speed, in metres per second (m/s).
+float64 step_mps
+```
+
+### SetOutdoorSpeedLimit `srv` {/* #outdoor-execution-srv-setoutdoorspeedlimit-srv */}
+
+`outdoor_execution/srv/SetOutdoorSpeedLimit.srv`
+
+```rosidl
+# robonix/service/navigation_outdoor/set_speed_limit — set an explicit session
+# speed limit for one terrain ("flat" or "stairs").
+# Target terrain: "flat" or "stairs".
+string terrain
+# Requested linear speed limit in metres per second (m/s).
+float64 speed_mps
+---
+bool ok
+string detail
+float64 flat_speed_mps
+float64 stairs_speed_mps
+float64 max_linear_speed_mps
+float64 min_linear_speed_mps
+float64 step_mps
+```
+
+### Snapshot `srv` {/* #outdoor-execution-srv-snapshot-srv */}
+
+`outdoor_execution/srv/Snapshot.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+string layer
+---
+bool ok
+string detail
+string result_json
+```
+
+### Status `srv` {/* #outdoor-execution-srv-status-srv */}
+
+`outdoor_execution/srv/Status.srv`
+
+```rosidl
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 OutdoorNav contributors
+
+# Empty run_id returns service readiness and its current execution.
+string run_id
+---
+bool known
+string state
+string status_json
+```
+
+### Stop `srv` {/* #outdoor-execution-srv-stop-srv */}
+
+`outdoor_execution/srv/Stop.srv`
+
+```rosidl
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 OutdoorNav contributors
+
+---
+bool stopped
+string detail
+```
+
+## outdoor_map
+
+### ApplyMerge `srv` {/* #outdoor-map-srv-applymerge-srv */}
+
+`outdoor_map/srv/ApplyMerge.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### Capture `srv` {/* #outdoor-map-srv-capture-srv */}
+
+`outdoor_map/srv/Capture.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### GetMap `srv` {/* #outdoor-map-srv-getmap-srv */}
+
+`outdoor_map/srv/GetMap.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### PlanRoute `srv` {/* #outdoor-map-srv-planroute-srv */}
+
+`outdoor_map/srv/PlanRoute.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### PreviewMerge `srv` {/* #outdoor-map-srv-previewmerge-srv */}
+
+`outdoor_map/srv/PreviewMerge.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+### Status `srv` {/* #outdoor-map-srv-status-srv */}
+
+`outdoor_map/srv/Status.srv`
+
+```rosidl
+string request_json
+---
+bool ok
+string detail
+string result_json
+```
+
+## outdoor_semantics
+
+### ListOutdoorTargets `srv` {/* #outdoor-semantics-srv-listoutdoortargets-srv */}
+
+`outdoor_semantics/srv/ListOutdoorTargets.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+---
+bool ok
+string detail
+string map_id
+string map_version
+bool robot_pose_known
+float64 robot_x
+float64 robot_y
+OutdoorTarget[] targets
+```
+
+### OutdoorTarget `msg` {/* #outdoor-semantics-msg-outdoortarget-msg */}
+
+`outdoor_semantics/msg/OutdoorTarget.msg`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+# Target ID is scoped to the active map and version.
+string target_id
+string name
+# One of poi, region, or road.
+string kind
+bool enabled
+# Representative coordinates in metres east and north for spatial reasoning.
+bool position_known
+float64 x
+float64 y
+```
+
+### ResolveOutdoorTarget `srv` {/* #outdoor-semantics-srv-resolveoutdoortarget-srv */}
+
+`outdoor_semantics/srv/ResolveOutdoorTarget.srv`
+
+```rosidl
+# SPDX-License-Identifier: MulanPSL-2.0
+string map_id
+string map_version
+string target_id
+---
+bool ok
+string detail
+# Pass this object unchanged as request_json to navigation_outdoor/follow_reference.
+string execution_json
 ```
 
 ## perception
@@ -5350,6 +6229,86 @@ string source                     # (optional) name of time source
 ```
 
 ## sentinel
+
+### CheckCall `srv` {/* #sentinel-srv-checkcall-srv */}
+
+`sentinel/srv/CheckCall.srv`
+
+```rosidl
+sentinel/CheckCallInput input
+---
+sentinel/CheckCallDecision decision
+```
+
+### CheckCallDecision `msg` {/* #sentinel-msg-checkcalldecision-msg */}
+
+`sentinel/msg/CheckCallDecision.msg`
+
+```rosidl
+# Echo execution_id and the timing constant from CheckCallInput.
+string execution_id
+uint32 timing
+uint32 effect
+uint32 UNSPECIFIED=0
+uint32 ALLOW=1
+uint32 DENY=2
+uint32 STOP=3
+
+# BEFORE requires ALLOW or DENY. Only ALLOW can request further events.
+# while_check requires after_check and a positive maximum gap between decisions.
+bool while_check
+bool after_check
+uint32 max_silence_ms
+
+# WHILE sends ALLOW or STOP. AFTER acknowledges completion with UNSPECIFIED.
+# Optional check_id correlates one decision with Sentinel's audit records.
+string check_id
+string[] rule_ids
+string[] messages
+```
+
+### CheckCallInput `msg` {/* #sentinel-msg-checkcallinput-msg */}
+
+`sentinel/msg/CheckCallInput.msg`
+
+```rosidl
+# Each invocation gets a fresh ID. AFTER may reuse it on a new stream.
+string execution_id
+uint32 timing
+uint32 UNSPECIFIED=0
+uint32 BEFORE=1
+uint32 WHILE=2
+uint32 AFTER=3
+
+# The initial stream starts with BEFORE. Executor evaluates arguments and verifies identity.
+string plan_id
+pilot/CapabilityCall call
+bool identity_known
+string user_id
+string[] roles
+
+# WHILE starts monitoring once, immediately before dispatch. Unix nanoseconds.
+int64 started_at_ns
+
+# AFTER carries the local terminal RtdlNodeState before result verification.
+uint32 state
+pilot/CapabilityCallResult result
+# Required on AFTER only. Release an exclusion only for NOT_DISPATCHED or
+# TERMINATION_CONFIRMED. A later confirmation repeats AFTER with the same execution_id.
+uint32 dispatch_state  # DispatchState constants. UNSPECIFIED outside AFTER.
+```
+
+### DispatchState `msg` {/* #sentinel-msg-dispatchstate-msg */}
+
+`sentinel/msg/DispatchState.msg`
+
+```rosidl
+# A local RTDL failure can leave a provider running.
+uint32 UNSPECIFIED=0
+uint32 NOT_DISPATCHED=1
+uint32 TERMINATION_UNCONFIRMED=2
+uint32 TERMINATION_CONFIRMED=3
+```
 
 ### ListRules `srv` {/* #sentinel-srv-listrules-srv */}
 

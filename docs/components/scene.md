@@ -401,13 +401,13 @@ docker inspect <容器名> --format '{{.State.OOMKilled}}'
 
 | 服务 | 在室外流程中的职责 | 配置示例 |
 | --- | --- | --- |
-| 室外定位 | 融合全球导航卫星系统（GNSS）与惯性测量单元（IMU）的数据，发布里程计、车体位姿、坐标变换和就绪状态 | [传感器与定位](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/config/deployment.example.yaml) |
-| 室外建图 | 记录实测路线，保存和加载路网，返回参考路线和地图身份 | [建图配置](https://github.com/syswonder/service-map-outdoor-rbnx/blob/34c890397d960c17610b9801c6c0776da4740de5/config/deployment.example.yaml) |
-| 室外导航 | 接收参考路线，使用 Nav2 规划和避障，经速度守卫输出指令 | [Ranger 服务配置](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/e6b127c2e930ae181cc3de128d5ff7155e653735/config/deployment.ranger.yaml) · [配套 Nav2 参数](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/e6b127c2e930ae181cc3de128d5ff7155e653735/config/nav2_params.ranger.yml) |
+| 室外定位 | 融合全球导航卫星系统（GNSS）与惯性测量单元（IMU）的数据，发布里程计、车体位姿、坐标变换和就绪状态 | [传感器与定位](https://github.com/syswonder/robonix/blob/dev/services/localization_outdoor/config/deployment.example.yaml) |
+| 室外建图 | 记录实测路线，保存和加载路网，返回参考路线和地图身份 | [建图配置](https://github.com/syswonder/robonix/blob/dev/services/mapping_outdoor/config/deployment.example.yaml) |
+| 室外导航 | 接收参考路线，使用 Nav2 规划和避障，经速度守卫输出指令 | [Ranger 服务配置](https://github.com/syswonder/robonix/blob/dev/services/navigation_outdoor/config/deployment.ranger.yaml) · [配套 Nav2 参数](https://github.com/syswonder/robonix/blob/dev/services/navigation_outdoor/config/nav2_params.ranger.yml) |
 
 #### 配置传感器和服务
 
-[Ranger Mini V3 的无臂清单](https://github.com/syswonder/robot-agilex-ranger_mini_v3/blob/336067f195ab978456bf0bdc1b747e4f696931c2/robonix_manifest.no-arm.yaml)提供底盘、MID-360 雷达和机器人描述，室外服务需要另行配置。保留本机的雷达、底盘、静态变换和系统组件。停用占用同一动态变换或速度话题的室内服务。将下列条目合入整机 `robonix_manifest.yaml` 的对应位置，同名实例只保留一个。
+[Ranger Mini V3 的无臂清单](https://github.com/syswonder/robonix/blob/dev/robots/agilex-ranger-piper/deploy/no-arm/robonix_manifest.yaml)提供底盘、MID-360 雷达和机器人描述，室外服务需要另行配置。保留本机的雷达、底盘、静态变换和系统组件。停用占用同一动态变换或速度话题的室内服务。将下列条目合入整机 `robonix_manifest.yaml` 的对应位置，同名实例只保留一个。
 
 1. 将上表「传感器与定位」示例中的 `g70_gnss` 和 `wit_imu` 加入 `primitive`。各自配置 `serial.port`，核对设备路径和波特率。G70 需要地速输出和可用的差分数据源。检查 [GNSS 定位质量](../interface-catalog/primitive/gnss.md)和 [WIT 航向](../interface-catalog/primitive/imu.md#outdoor-heading)。
 2. 将下方的定位、建图条目加入 `service`。把两个软件包放在清单旁的 `packages` 目录中。将两处 `LATITUDE`、`LONGITUDE` 替换为同一个场地原点的 WGS 84 纬度、经度，单位为度，填写数值。将 `RUN_DIR` 替换为定位服务可写、Scene 可读的同一个绝对目录。
@@ -485,7 +485,7 @@ rbnx boot -f robonix_manifest.yaml
 2. 在定位实例的 `config.imu` 下填写从 IMU 坐标系到 `base_link` 的三阶旋转矩阵 `base_from_imu_rotation` 和磁偏角 `magnetic_declination_rad`（弧度）。定位服务从安装换算后的偏航角减去磁偏角。分别核对安装方向和北向参考后，再将 `mounting_confirmed` 和 `reference_confirmed` 设为 `true`。
 3. 修改清单后，按下文的[结束测试](#结束测试)步骤关闭部署，再从整机目录重新启动。查看 `/localization/status` 中的 `heading.ready`、`heading.angle_age_s` 和 `heading.body_yaw_enu_rad`。地图使用东、北、天（ENU）坐标系，车头朝东约为 0，朝北约为 π/2。对照车头和地图箭头，方向有误时先复核安装旋转、设备参考和磁偏角。
 
-默认的 `estimator_mode: legacy` 和 `imu.course_heading: false` 使用 IMU 姿态计算地图航向。`/wit_10axis/compass` 是设备参考航向，适合检查驱动读数。两种航向的参考系见[九轴 IMU 航向](../interface-catalog/primitive/imu.md#outdoor-heading)。其他航向模式见[室外定位说明](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/README.zh-CN.md)。
+默认的 `estimator_mode: legacy` 和 `imu.course_heading: false` 使用 IMU 姿态计算地图航向。`/wit_10axis/compass` 是设备参考航向，适合检查驱动读数。两种航向的参考系见[九轴 IMU 航向](../interface-catalog/primitive/imu.md#outdoor-heading)。其他航向模式见[室外定位说明](https://github.com/syswonder/robonix/blob/dev/services/localization_outdoor/README.md)。
 
 #### 设置关键参数 {/* #outdoor-parameters */}
 
@@ -498,7 +498,7 @@ rbnx boot -f robonix_manifest.yaml
 | 建图 | `reference_point`、`origin_wgs84` | 通用默认点为 `gnss_antenna`，本流程设 `base_link` 并填写与定位一致的原点 | 决定路网记录的参考点。复用地图前核对参考点和原点。 |
 | 建图 | `limits.input_timeout_s`、`limits.join_radius_m` | `2.0` 秒、`2.0` 米 | 分别用于采集输入时效和补采合并时的连接半径。调整连接半径后要重新检查路口和相邻道路。 |
 
-[定位配置实现](https://github.com/syswonder/service-localization-outdoor-rbnx/blob/7a72f8eebfab72762982bcebbbbeedb73df8b7df/localization_outdoor/configuration.py) · [建图配置实现](https://github.com/syswonder/service-map-outdoor-rbnx/blob/34c890397d960c17610b9801c6c0776da4740de5/outdoor_mapping/core.py)
+[定位配置实现](https://github.com/syswonder/robonix/blob/dev/services/localization_outdoor/localization_outdoor/configuration.py) · [建图配置实现](https://github.com/syswonder/robonix/blob/dev/services/mapping_outdoor/outdoor_mapping/core.py)
 
 在 `outdoor_execution.config.params_file` 指定 Nav2 参数文件。用 `rbnx boot` 启动时，`RBNX_INVOCATION_CWD` 指向整机清单所在目录，相对路径从这里解析。单独调用校验器时，显式传入的 `base` 优先，其次是该环境变量，最后才是进程工作目录。若启动方式不同，可改用绝对路径。
 
@@ -520,7 +520,7 @@ global_grid:
   rolling: true
 ```
 
-加载路网后，在 Scene 预览路线，并核对代价图覆盖范围。启动器将最终配置写入导航运行目录的 `effective_nav2.yaml`。调参后对照该文件确认插件、上限和窗口已生效。[导航配置校验](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/e6b127c2e930ae181cc3de128d5ff7155e653735/outdoor_nav/configuration.py) · [Nav2 启动参数生成](https://github.com/syswonder/service-navigation-outdoor-rbnx/blob/e6b127c2e930ae181cc3de128d5ff7155e653735/outdoor_nav/service.launch.py)
+加载路网后，在 Scene 预览路线，并核对代价图覆盖范围。启动器将最终配置写入导航运行目录的 `effective_nav2.yaml`。调参后对照该文件确认插件、上限和窗口已生效。[导航配置校验](https://github.com/syswonder/robonix/blob/dev/services/navigation_outdoor/outdoor_nav/configuration.py) · [Nav2 启动参数生成](https://github.com/syswonder/robonix/blob/dev/services/navigation_outdoor/outdoor_nav/service.launch.py)
 
 #### 采集、保存和加载路网
 

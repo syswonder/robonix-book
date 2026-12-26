@@ -18,8 +18,7 @@ Robonix 的机器人部署清单可以为每个软件包实例选择不同的软
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
-    branch: main
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     manifest: package_manifest.jetson-native.yaml
     config:
       params_file: config/rtabmap_params.yaml
@@ -118,7 +117,7 @@ robot-deploy/
 ```yaml
 service:
   - name: mapping
-    url: https://github.com/syswonder/service-map-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/services/mapping
     config:
       params_file: config/rtabmap_params.yaml
       sensor_providers:
@@ -128,7 +127,7 @@ service:
         odom: base_chassis
 
   - name: nav2
-    url: https://github.com/syswonder/service-navigation-rbnx
+    path: ${ROBONIX_SOURCE_PATH}/services/navigation
     config:
       params_file: config/nav2_params.yaml
       provider_ids:
