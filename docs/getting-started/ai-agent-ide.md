@@ -36,7 +36,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 | --- | --- |
 | **开发（Develop）** | 按 `skills/`、`services/`、`primitives/` 分组管理功能包，一键执行 `校验 / 生成代码 / 构建 / 测试（自动适配 unittest 与 pytest）/ 启动 / 停止 / 日志`；支持通过 `ROBONIX_ATLAS` 将本地新写的技能**热接入运行中的真机或仿真 Atlas**，无需重启整机；同时管理 `robonix_manifest.yaml` 整机部署与新包脚手架。 |
 | **机器人（Robot）** | 输入任意真机 IP 或仿真 Atlas 地址（如 `192.168.1.50:50051`），实时检查在线节点生命周期（`ACTIVE / INACTIVE / ERROR`）与 `CAPABILITY.md`、Pilot 可见的 MCP 工具（`rbnx tools`）、活跃通道（`rbnx channels`）、已加载契约（`rbnx contracts`）、按 Tag / Level 过滤的 **Scribe 结构化日志**，以及通过 `rbnx ask` 或 Robonix Client 下发验证指令。 |
-| **仿真（Sim）** | 基于 **MuJoCo 物理引擎 + Google Filament GPU 实时渲染**的仿真预览、开放资产与环境库，配套开箱即用的仿真原语与导航/建图/分割等基础服务，支持 2D 导航地图与 WASD/自由视角控制，启动后即可直接编写并封装 Skill 包，并无缝切换至真机主仓库的建图、决策与解算服务。 |
+| **仿真（Sim）** | 由开源仿真器 [EmbodiedOSWorld](https://github.com/enkerewpo/EmbodiedOSWorld) 驱动的 **MuJoCo 物理引擎 + Google Filament GPU 实时渲染**仿真预览、开放资产与环境库，配套开箱即用的仿真原语与导航/建图/分割等基础服务，支持 2D 导航地图与 WASD/自由视角控制，启动后即可直接编写并封装 Skill 包，并无缝切换至真机主仓库的建图、决策与解算服务。 |
 | **连接（Target）** | 管理多个**目标环境配置集**（如实验室真机、Jetson Orin、开发机仿真），支持 Local / SSH / WSL2 一键**自动检测（`env.probe`）**、Atlas 地址配置与写操作安全开关。 |
 
 ---
