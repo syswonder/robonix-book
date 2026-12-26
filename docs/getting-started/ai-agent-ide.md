@@ -5,7 +5,7 @@ sidebar_label: AI 编程环境与 Agent 对接
 
 # AI 编程环境与 Agent 对接指南
 
-Robonix 1.2 为开发者提供两套职责清晰、配置互通的AI 开发工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
+Robonix 为开发者提供两套职责清晰、配置互通的AI 开发工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
 
 - **DeepSeek Harness (DSH) 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 面向 DSH Desktop 的可视化侧栏工作台（开发 / 机器人 / 仿真 / 连接）。
 - **通用 AI Agent 工具链（MCP + Skills）**：[`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) —— 面向 **Codex、Claude Code、Antigravity、Qoder、Trae、Cursor** 的零依赖标准 stdio MCP Server、Agent Skill 与一键接入 CLI。
@@ -36,7 +36,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 | --- | --- |
 | **开发（Develop）** | 按 `skills/`、`services/`、`primitives/` 分组管理功能包，一键执行 `校验 / 生成代码 / 构建 / 测试（自动适配 unittest 与 pytest）/ 启动 / 停止 / 日志`；支持通过 `ROBONIX_ATLAS` 将本地新写的技能**热接入运行中的真机或仿真 Atlas**，无需重启整机；同时管理 `robonix_manifest.yaml` 整机部署与新包脚手架。 |
 | **机器人（Robot）** | 输入任意真机 IP 或仿真 Atlas 地址（如 `192.168.1.50:50051`），实时检查在线节点生命周期（`ACTIVE / INACTIVE / ERROR`）与 `CAPABILITY.md`、Pilot 可见的 MCP 工具（`rbnx tools`）、活跃通道（`rbnx channels`）、已加载契约（`rbnx contracts`）、按 Tag / Level 过滤的 **Scribe 结构化日志**，以及通过 `rbnx ask` 或 Robonix Client 下发验证指令。 |
-| **仿真（Sim）** | 可选的 MuJoCo / EmbodiedOSWorld 实时相机预览、2D 导航地图、WASD/自由视角控制与场景库。 |
+| **仿真（Sim）** | 内置的 EmbodiedOSWorld（Filament GPU 实时渲染）相机预览、基础仿真原语服务、2D 导航地图、WASD/自由视角控制与场景库。 |
 | **连接（Target）** | 管理多个**目标环境配置集**（如实验室真机、Jetson Orin、开发机仿真），支持 Local / SSH / WSL2 一键**自动检测（`env.probe`）**、Atlas 地址配置与写操作安全开关。 |
 
 ---
