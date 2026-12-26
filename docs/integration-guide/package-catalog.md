@@ -15,7 +15,7 @@ Robonix 采用清晰的**双层收录机制**：主仓库 [`syswonder/robonix`](
 
 > **主仓库收录准入原则**：进入 `syswonder/robonix` 内置目录的硬件驱动与机器人部署必须满足「市面上公开销售 + 提供公开 SDK / 开放协议 + 易于加挂」；技术体系封闭、不提供公开 SDK 或依赖不可公开分发的设备不合入主仓内置目录，可作为外部仓库通过 `catalog.yaml` 登记，或作为私有适配案例维护。
 
-**软件包命名规范**：所有新建软件包（无论 x86 还是 Jetson，无论主仓还是外部仓库）统一使用 `robonix.<layer>.<name>`（如 `robonix.primitive.*`、`robonix.service.*`、`robonix.skill.*`、`robonix.robot.*`），不再使用旧的 `com.robonix.*` 前缀。
+**软件包命名规范**：软件包名采用**点分格式** `<org>.<layer>.<name...>`——第 1 段为机构/组织命名空间（外部机构直接以自己机构名开头，如 `acme`，**无需**以 `robonix` 开头；Robonix 官方及主仓库内置包使用 `robonix`，不要加 `com.` 前缀），第 2 段为类别 `primitive` / `service` / `skill` / `robot`，后续可自由填写包名及更多点分后缀（如 `acme.primitive.rover.chassis`、`acme.robot.rover`、`robonix.service.mapping`）。
 
 ## 2. 主仓库已收录的内置软件包
 
@@ -96,7 +96,7 @@ Robonix 采用清晰的**双层收录机制**：主仓库 [`syswonder/robonix`](
 
 ```yaml
 packages:
-  - name: robonix.primitive.acme.rover.chassis
+  - name: acme.primitive.rover.chassis
     repo: https://github.com/acme/primitive-acme-rover-chassis-rbnx
 ```
 
@@ -104,7 +104,7 @@ packages:
 
 ```yaml
 robots:
-  - name: robonix.robot.acme.rover
+  - name: acme.robot.rover
     repo: https://github.com/acme/robot-acme-rover
 ```
 
@@ -125,7 +125,7 @@ robots:
 manifestVersion: 1
 
 package:
-  name: robonix.primitive.acme.rover.chassis
+  name: acme.primitive.rover.chassis
   version: 0.1.0
   description: ACME Rover differential-drive chassis driver wrapper.
   tags: [primitive, chassis, acme, rover]
@@ -173,7 +173,7 @@ manifestVersion: 1
 name: robonix-acme-rover
 
 catalog:
-  name: robonix.robot.acme.rover
+  name: acme.robot.rover
   version: 0.1.0
   description: Robonix deploy manifest for the ACME Rover robot.
   license: Apache-2.0
