@@ -33,7 +33,7 @@ robot-<vendor>-<model>/
 
 `assets/robot.jpg` 只供 Robonix 软件包目录的机器人列表展示，不参与构建、启动或模型推理。准备把机器人仓库提交到目录时再添加并压缩该图片；不发布目录条目时可以省略。
 
-硬件驱动通常放在独立原语仓库中，由 `robonix_manifest.yaml` 的 `url` 引用；只有暂不复用的部署私有代码才放在本体仓库。先在目录里看 [AgileX Ranger Mini v3 本体页面](https://packages.robonix.ai/robots/robonix.robot.agilex.ranger_mini_v3/)，了解已发布的硬件组成和软件包。再进入 [`robot-agilex-ranger_mini_v3`](https://github.com/syswonder/robot-agilex-ranger_mini_v3) 查看实际部署清单、配置和包装脚本。学习单个软件包结构时使用 [`template-rbnx`](https://github.com/syswonder/template-rbnx/tree/60dc85834c2714022b1821e6fce6c629c0314699)。采用任何参考部署前，都要核对其整机 URDF 是否包含当前机器人实际安装的全部部件；缺少的坐标关系必须先补齐，不能依赖另一份分离 URDF。
+通用硬件原语与基础服务优先直接复用主仓库的 `primitives/`、`services/`、`skills/`（通过 `path: ${ROBONIX_SOURCE_PATH}/...` 引用）；仅部署私有的代码放在本体目录下，外部/第三方独立仓库则用 `url:` + `branch:` 引用。关于新原语、服务、技能和本体应该向 `syswonder/robonix` 提 PR 还是向 `robonix-package-catalog` 登记，见[主仓库内置包与软件包目录](./package-catalog.md#1-我应该往主仓库提-pr还是往-catalog-提-pr)。可以参考主仓库内置的 [`robots/agilex-ranger-piper`](https://github.com/syswonder/robonix/tree/dev/robots/agilex-ranger-piper) 查看完整的部署清单、配置与包装脚本。学习单个软件包结构时使用 [`template-rbnx`](https://github.com/syswonder/template-rbnx/tree/60dc85834c2714022b1821e6fce6c629c0314699)。采用任何参考部署前，都要核对其整机 URDF 是否包含当前机器人实际安装的全部部件；缺少的坐标关系必须先补齐，不能依赖另一份分离 URDF。
 
 构建或启动前的准备步骤统一收敛到部署仓库的 `build.sh` 和 `start.sh`，包括部署目录、环境变量、设备权限、CAN 与串口、RMW router 和容器参数。这样使用者只需要执行固定入口，脚本内部再调用 `rbnx build` 或 `rbnx boot`。
 

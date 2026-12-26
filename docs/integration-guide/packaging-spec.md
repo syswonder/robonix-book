@@ -95,7 +95,7 @@ rm -f -- rbnx-build/run/acme-chassis.sock
 | 字段 | 要求 | 含义 |
 |---|---|---|
 | `manifestVersion` | 必填，值不小于 `1`；新清单写 `1` | 清单结构版本 |
-| `package.name` | 必填 | 软件包发布名；运行时要求非空，不要求与本地目录名一致；发布到软件包目录时必须与 `catalog.yaml` 的 `packages[].name` 一致 |
+| `package.name` | 必填 | 软件包发布名，统一采用 `robonix.<layer>.<name>`（如 `robonix.primitive.*`、`robonix.service.*`、`robonix.skill.*`，禁止 `com.` 前缀）；外部仓库登记到目录时必须与 `catalog.yaml` 的 `packages[].name` 一致 |
 | `package.version` | 必填 | 软件包版本 |
 | `package.description` | 必填 | 一句话说明软件包的功能 |
 | `package.license` | 必填 | SPDX 许可证标识 |

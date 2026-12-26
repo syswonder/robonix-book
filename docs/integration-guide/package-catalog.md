@@ -1,22 +1,23 @@
 # 主仓库内置包与软件包目录
 
-## 1. Robonix 的职责划分
+## 1. 我应该往主仓库提 PR，还是往 Catalog 提 PR？
 
-> **主仓库收录准入原则**：进入 `syswonder/robonix` 内置目录的硬件驱动与机器人部署必须满足「市面上公开销售 + 提供公开 SDK / 开放协议 + 易于加挂」；技术体系封闭、不提供公开 SDK 或依赖不可公开分发的设备不合入主仓内置目录，仅可作为外部仓库或不开源适配案例维护。
+Robonix 采用清晰的**双层收录机制**：主仓库 [`syswonder/robonix`](https://github.com/syswonder/robonix) 托管核心内置包与官方参考本体，[`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 的 `catalog.yaml` 一方面通过 `sources:` **自动扫描主仓库**，另一方面登记托管在外部 GitHub 仓库里的社区与第三方包。
 
-从 Robonix 开始，官方维护的通用软件包、参考整机部署与第三方社区生态采用清晰的双层组织方式：
+**核心原则：二选一，不要重复提交。** 只要合入主仓库，Robonix Hub 与 `packages.robonix.ai` 就会自动收录，无需再去 `catalog.yaml` 手工登记。
 
-| 归属 | 托管位置 | 在 `robonix_manifest.yaml` 中的引用方式 | 发现与维护方式 |
+| 你开发的成果 | 应该提交到哪里？ | 在部署清单中的引用方式 | 适用前提与说明 |
 | --- | --- | --- | --- |
-| **官方内置原语、服务、技能与参考本体** | [`syswonder/robonix`](https://github.com/syswonder/robonix) 主仓库（`primitives/`、`services/`、`skills/`、`robots/`） | `path: ${ROBONIX_SOURCE_PATH}/<category>/...` | **直接从主仓库自动扫描拉取**，由主仓库多架构 Matrix CI 统一验证；无需在 `catalog.yaml` 中手工逐条登记 |
-| **第三方与社区软件包 / 本体部署** | 外部独立 Git 仓库（厂商或社区维护） | `url: https://github.com/<org>/<repo>` + `branch:` | 在 [`syswonder/robonix-package-catalog`](https://github.com/syswonder/robonix-package-catalog) 的 `catalog.yaml` 中登记 `name` + `repo` |
+| **通用硬件原语（Primitive）**<br/>相机、雷达、IMU、机械臂、夹爪、灵巧手、底盘等 | **优先向主仓库 `syswonder/robonix` 提 PR**<br/>目录：`primitives/<类别>/<包名>/` | `path: ${ROBONIX_SOURCE_PATH}/primitives/...` | 满足主仓准入原则（公开销售 + 公开 SDK/协议 + 可持续维护），合入后自动随多架构 CI 校验并上架 Hub；封闭 SDK 或厂商自维护驱动走下方外部仓库 |
+| **通用基础服务（Service）**<br/>建图、导航、抓取规划、语音、验证器等跨本体服务 | **向主仓库 `syswonder/robonix` 提 PR**<br/>目录：`services/<包名>/` | `path: ${ROBONIX_SOURCE_PATH}/services/...` | 与标准能力契约同仓演进；实验性、垂类业务或独立迭代的服务走下方外部仓库 |
+| **官方参考本体部署（Robot）** | **向主仓库 `syswonder/robonix` 提 PR**<br/>目录：`robots/<厂商-型号>/` | 主仓 `robots/` 目录模板 | 满足准入原则且面向社区公开复用；大型模型/三维网格通过 **Robonix Hub 资产库**托管，不提交进 Git |
+| **社区/第三方技能（Skill）、场景应用、激励计划作品，或外部独立维护的原语/服务/本体** | **代码放自己的 GitHub 仓库，向 `robonix-package-catalog` 的 `catalog.yaml` 提 PR 登记** | `url: https://github.com/<org>/<repo>` + `branch:` | 只需在 `catalog.yaml` 的 `packages:` 或 `robots:` 下增加 `name` + `repo`；Hub 与目录站会自动读取你仓库里的清单、README 与契约展示 |
 
-这一调整带来两点核心变化：
+> **主仓库收录准入原则**：进入 `syswonder/robonix` 内置目录的硬件驱动与机器人部署必须满足「市面上公开销售 + 提供公开 SDK / 开放协议 + 易于加挂」；技术体系封闭、不提供公开 SDK 或依赖不可公开分发的设备不合入主仓内置目录，可作为外部仓库通过 `catalog.yaml` 登记，或作为私有适配案例维护。
 
-1. **主仓库是官方内置包的单一事实来源**：`syswonder/robonix` 内的所有 `primitives/`、`services/`、`skills/` 和 `robots/` 随核心运行时和标准能力契约同仓演进，避免跨仓库接口漂移；大型二进制模型/三维网格通过 **Robonix Hub 资产库**外置托管，不提交进 Git。
-2. **`catalog.yaml` 聚焦第三方生态**：对于已迁入 `syswonder/robonix` 主仓库的原语、服务、技能与参考本体，目录工具与 Hub 直接从主仓库自动扫描 `package_manifest.yaml`、`robonix_manifest.yaml` 与 `config.spec`，不再在 `catalog.yaml` 里重复维护；第三方厂商与社区独立仓库的登记与校验流程保持不变。
+**软件包命名规范**：所有新建软件包（无论 x86 还是 Jetson，无论主仓还是外部仓库）统一使用 `robonix.<layer>.<name>`（如 `robonix.primitive.*`、`robonix.service.*`、`robonix.skill.*`、`robonix.robot.*`），不再使用旧的 `com.robonix.*` 前缀。
 
-## 2. 主仓库已收录的内置软件包（Robonix）
+## 2. 主仓库已收录的内置软件包
 
 以下列表与 `syswonder/robonix` 主仓库当前目录结构一致；每个软件包的配置参数、默认值与约束详见对应目录的 `config.spec`（语法见[软件包与部署清单规范 — `config.spec`](./packaging-spec.md#21-configspec)）。
 
@@ -24,9 +25,11 @@
 
 | 分类 | 目录路径 | 软件包名 | 说明 |
 | --- | --- | --- | --- |
+| 机械臂 | `primitives/arm/agilex_nero` | `robonix.primitive.agilex.nero.arm` | AgileX Nero 机械臂原语 |
 | 机械臂 | `primitives/arm/agilex_piper` | `robonix.primitive.agilex.piper.arm` | AgileX Piper 六自由度机械臂（支持 ROS 2 与直连 SDK 后端） |
 | 机械臂 | `primitives/arm/aubo_arcs` | `robonix.primitive.aubo.arcs.arm` | AUBO ARCS 系列六自由度协作机械臂（C3 / i5H / i10H 统一驱动） |
 | 机械臂 | `primitives/arm/beingbeyond_d1` | `robonix.primitive.beingbeyond.d1.arm` | BeingBeyond D1 六自由度机械臂（关节角与笛卡尔位姿控制） |
+| 机械臂 | `primitives/arm/elite_ls65` | `robonix.primitive.elite.ls65.arm` | 艾利特 Elite LS65 六自由度机械臂原语 |
 | 机械臂 | `primitives/arm/jaka_mini` | `robonix.primitive.jaka.mini.arm_gripper` | JAKA Mini 六自由度机械臂（jkrc TCP 接口及末端 RS-485 通道） |
 | 机械臂 | `primitives/arm/qmzs_arm7aix` | `robonix.primitive.qmzs.arm7aix.arm` | ARM7AIX 七自由度机械臂（U2CAN 串口反馈与控制） |
 | 音频 | `primitives/audio/alsa` | `robonix.primitive.audio.alsa` | ALSA 本地麦克风采集与扬声器播放 |
@@ -37,6 +40,8 @@
 | 相机 | `primitives/camera/rtsp` | `robonix.primitive.deep_robotics.lynx_s10.camera` | 通用 RTSP 网络视频拉流与按需快照相机 |
 | 相机 | `primitives/camera/v4l2` | `robonix.primitive.v4l2` | 通用 V4L2 单目/双目单眼彩色相机快照原语 |
 | 底盘 | `primitives/chassis/agilex_ranger_mini_v3` | `robonix.primitive.agilex.ranger.chassis` | 松灵 AgileX Ranger Mini V3 移动底盘（`ugv_sdk` + `ranger_ros2`） |
+| 底盘 | `primitives/chassis/deep_robotics_lite3` | `robonix.primitive.deep_robotics.lite3.quadruped` | 云深处绝影 Lite3 四足底盘原语 |
+| 底盘 | `primitives/chassis/deep_robotics_lynx_s10` | `robonix.primitive.deep_robotics.lynx_s10.chassis` / `robonix.primitive.lynx_chassis` | 云深处山猫 Lynx S10 轮足底盘原语（ROS 2 / UDP 变体） |
 | 底盘 | `primitives/chassis/jaka_lumi` | `robonix.primitive.jaka.lumi.chassis` | 节卡 JAKA Lumi 差速移动底盘（TCP JSON 接口） |
 | 模型描述 | `primitives/description/robot_description` | `robonix.primitive.robot_description` | 从 Soma 读取 URDF 并发布标准 ROS 2 `/robot_description` 与 TF 树 |
 | 卫星定位 | `primitives/gnss/g70` | `robonix.primitive.g70.gnss` | G70 GNSS 定位原语（支持可选 NTRIP RTK 差分） |
@@ -58,6 +63,7 @@
 | `services/client_gateway` | `robonix.service.client_gateway` | Robonix Client 网关（Studio Links、感知画面与底盘遥操作转发） |
 | `services/grasp_planning` | `robonix.service.grasp_planning` | 基于标定观测与工位配置的平面抓取候选与放置规划 |
 | `services/localization_outdoor` | `robonix.service.localization.outdoor` | 基于 GNSS 与 IMU 原语契约的室外融合定位 |
+| `services/mapping` | `robonix.service.mapping` | 室内 SLAM 建图与定位服务（支持 RTAB-Map / slam_toolbox，含 Web 地图编辑器） |
 | `services/mapping_outdoor` | `robonix.service.map.outdoor` | 室外 GNSS 路网建图与足式步态标注服务 |
 | `services/memory` | `robonix.service.memgraph` | Memgraph 因果知识图谱（CKG）长期记忆服务 |
 | `services/navigation` | `robonix.service.navigation` | 基于 ROS 2 Nav2 的室内自主导航封装 |
@@ -67,7 +73,6 @@
 | `services/verifier/vlm_verifier` | `robonix.service.vlm_verifier` | 基于 RGB 相机与视觉模型的通用任务结果验证器 |
 | `services/voiceprint` | `robonix.service.voiceprint` | 基于 sherpa-onnx CAM++ 的声纹注册与说话人识别 |
 
-> 通用室内建图服务 `services/mapping` 正在主仓迁移收尾阶段，合入后同样遵循 `path: ${ROBONIX_SOURCE_PATH}/services/mapping` 与 `config.spec` 规范。
 
 ### 2.3 内置技能（`skills/`）
 
@@ -80,7 +85,7 @@
 
 主仓库 `robots/` 收录各硬件平台与仿真环境的标准部署清单模板（含本体私有封装与 `deploy/` 变体）：
 
-- **实体本体**：`agilex-piper-pick`、`agilex-ranger-piper`、`aubo-i10h-b0`、`beingbeyond-d1`、`cyanroot-nianzhu-1y`、`deep-robotics-lynx-s10`、`jaka-lumi-tg9801`、`jaka-mini-o6`、`jaka-mini-tg9801`、`linker-o6-standalone`、`qmzs-arm7aix-o6`、`unitree-go2`、`unitree-go2w`
+- **实体本体**：`agilex-piper-pick`、`agilex-ranger-piper`、`aubo-i10h-b0`、`beingbeyond-d1`、`beingbeyond-d1-edu`、`cyanroot-nianzhu-1y`、`deep-robotics-lynx-s10`、`hdu-cartesian`、`jaka-lumi-tg9801`、`jaka-mini-o6`、`jaka-mini-tg9801`、`lbbbd-ltg1000-b6`、`linker-o6-standalone`、`qmzs-arm7aix-o6`、`unitree-go2`、`unitree-go2w`
 - **仿真部署**：`agilex-piper-o6/deploy/mujoco`、`pal-tiago/deploy/webots`、`syswonder-minecraft-bot`
 
 ## 3. 向软件包目录提交第三方包
@@ -91,7 +96,7 @@
 
 ```yaml
 packages:
-  - name: acme.primitive.rover.chassis
+  - name: robonix.primitive.acme.rover.chassis
     repo: https://github.com/acme/primitive-acme-rover-chassis-rbnx
 ```
 
@@ -99,7 +104,7 @@ packages:
 
 ```yaml
 robots:
-  - name: acme.robot.rover
+  - name: robonix.robot.acme.rover
     repo: https://github.com/acme/robot-acme-rover
 ```
 
@@ -107,7 +112,7 @@ robots:
 
 1. 普通软件包仓库默认分支必须有根目录 `package_manifest.yaml`（推荐附带 `specVersion: 1` 的 `config.spec`）。
 2. 机器人部署仓库默认分支必须有根目录 `robonix_manifest.yaml`。
-3. 在 `syswonder/robonix-package-catalog` 提 PR，只向 `catalog.yaml` 增加一条 `name` + `repo`。
+3. 在 `syswonder/robonix-package-catalog` 提 PR，只向 `catalog.yaml` 增加一条 `name` + `repo`（单仓库放多个包时可额外加 `path:` 指定子目录）。
 4. 目录 CI 通过 GitHub API 读取目标仓库默认分支元数据（同时扫描主仓库内置包），生成静态 API 与目录页面。
 
 `catalog.yaml` 不重复写描述、标签、维护者、能力或部署依赖。普通软件包的这些信息来自 `package_manifest.yaml`；机器人部署仓库的这些信息来自 `robonix_manifest.yaml`。
@@ -120,7 +125,7 @@ robots:
 manifestVersion: 1
 
 package:
-  name: acme.primitive.rover.chassis
+  name: robonix.primitive.acme.rover.chassis
   version: 0.1.0
   description: ACME Rover differential-drive chassis driver wrapper.
   tags: [primitive, chassis, acme, rover]
@@ -168,7 +173,7 @@ manifestVersion: 1
 name: robonix-acme-rover
 
 catalog:
-  name: acme.robot.rover
+  name: robonix.robot.acme.rover
   version: 0.1.0
   description: Robonix deploy manifest for the ACME Rover robot.
   license: Apache-2.0
