@@ -7,8 +7,8 @@ const sourceRevision = readFileSync('ROBONIX_SOURCE_REVISION', 'utf8').trim();
 const hasGitMetadata = existsSync('.git');
 
 const config: Config = {
-  title: 'Robonix 开发手册',
-  tagline: '具身智能操作系统的使用、开发与本体接入文档',
+  title: 'Robonix 文档',
+  tagline: '面向具身智能机器人的操作系统文档：使用、部署、AI 技能开发与本体接入',
   favicon: 'img/robonix-mark.svg',
   clientModules: [require.resolve('./src/prism-rosidl.ts')],
   url: 'https://book.robonix.ai',
@@ -95,7 +95,7 @@ const config: Config = {
           type: 'docSidebar',
           sidebarId: 'handbook',
           position: 'left',
-          label: '手册',
+          label: '文档',
         },
         {
           href: 'https://packages.robonix.ai/',
@@ -120,7 +120,8 @@ const config: Config = {
         {
           title: '快速入口',
           items: [
-            {label: 'Webots 快速上手', to: '/getting-started/quickstart'},
+            {label: '快速上手', to: '/getting-started/quickstart'},
+            {label: 'AI 编程助手开发', to: '/getting-started/ai-agent-ide'},
             {label: '开发者指南', to: '/developer-guide'},
             {label: '机器人本体接入', to: '/integration-guide/vendor-onboarding'},
           ],
@@ -134,7 +135,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} Syswonder.`,
+      copyright: `Copyright © ${new Date().getFullYear()} 矽望泛在操作系统开源社区（Syswonder）.`,
     },
     tableOfContents: {
       minHeadingLevel: 2,

@@ -71,6 +71,25 @@ html {
   color: #dbe1ff !important;
 }
 
+[data-theme='dark'] .source-baseline code {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #eef1ff;
+}
+
+[data-theme='dark'] .navbar__logo img {
+  filter: brightness(0) invert(1);
+}
+
+/* Uniform 1px border on all admonitions — no thick left accent stripe */
+.theme-admonition,
+.alert {
+  border-width: 1px !important;
+  border-left-width: 1px !important;
+  border-style: solid;
+  box-shadow: none;
+}
+
 .navbar__logo {
   width: 2.2rem;
   height: 2.05rem;
@@ -213,9 +232,8 @@ pre {
   color: inherit !important;
   text-decoration: none !important;
   background: color-mix(in srgb, var(--ifm-background-color) 94%, #6478d8 6%);
-  border: 1px solid color-mix(in srgb, var(--ifm-font-color-base) 18%, transparent);
-  border-left: 4px solid var(--ifm-color-primary);
-  border-radius: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--ifm-font-color-base) 16%, transparent);
+  border-radius: 0.65rem;
   transition: border-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
 }
 
