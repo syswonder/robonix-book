@@ -7,7 +7,7 @@ sidebar_label: AI 编程环境与 Agent 对接
 
 Robonix 为开发者提供两套职责清晰、配置互通的AI 开发工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
 
-- **DeepSeek Harness (DSH) 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 面向 DSH Desktop 的可视化侧栏工作台（开发 / 机器人 / 仿真 / 连接）。
+- **DeepSeek Harness (DSH) 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 同时支持**终端版 `dsh` CLI**（直接提供全部 6 组 Agent 工具）与 **DSH Desktop 桌面端**（额外提供开发 / 机器人 / 仿真 / 连接可视化侧栏）。
 - **通用 AI Agent 工具链（MCP + Skills）**：[`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) —— 面向 **Codex、Claude Code、Antigravity、Qoder、Trae、Cursor** 的零依赖标准 stdio MCP Server、Agent Skill 与一键接入 CLI。
 
 两套工具共享 `~/.config/robonix-dsh/connection.json` 目标主机配置，在 DSH 中切换实验室真机或仿真环境后，其他 MCP Agent 也可直接同步生效。
@@ -26,8 +26,13 @@ cd dsh-robonix-plugin
 npm run build
 dest=$(mktemp -d "$HOME/robonix-plugin-XXXXXXXX")
 archive=$(npm pack --silent --pack-destination "$dest")
-DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
-"$DSH" plugin --profile desktop add "$dest/$archive"
+# 1) 终端版 dsh CLI（默认 profile，直接启用全部 6 组 Robonix Agent 工具）
+dsh plugin add "$dest/$archive"
+
+# 2) DeepSeek Harness Desktop 桌面端（同时启用可视化侧栏与 Agent 工具）
+dsh plugin --profile desktop add "$dest/$archive"
+# 若桌面端自带独立 dsh 二进制，可改用：
+# "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "$dest/$archive"
 ```
 
 重启 DeepSeek Harness Desktop 后，在右侧边栏打开 **Robonix** 面板，即可获得四个专注页签：
