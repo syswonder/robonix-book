@@ -5,9 +5,9 @@ sidebar_label: AI 编程环境与 Agent 对接
 
 # AI 编程环境与 Agent 对接指南
 
-Robonix 1.2 为开发者提供两套职责清晰、配置互通的官方 AI 编程工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
+Robonix 1.2 为开发者提供两套职责清晰、配置互通的AI 开发工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
 
-- **DeepSeek Harness (DSH) 官方 IDE 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 面向 DSH Desktop 的可视化侧栏工作台（开发 / 机器人 / 仿真 / 连接）。
+- **DeepSeek Harness (DSH) 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 面向 DSH Desktop 的可视化侧栏工作台（开发 / 机器人 / 仿真 / 连接）。
 - **通用 AI Agent 工具链（MCP + Skills）**：[`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) —— 面向 **Codex、Claude Code、Antigravity、Qoder、Trae、Cursor** 的零依赖标准 stdio MCP Server、Agent Skill 与一键接入 CLI。
 
 两套工具共享 `~/.config/robonix-dsh/connection.json` 目标主机配置，在 DSH 中切换实验室真机或仿真环境后，其他 MCP Agent 也可直接同步生效。
@@ -16,7 +16,7 @@ Robonix 1.2 为开发者提供两套职责清晰、配置互通的官方 AI 编�
 
 <a id="dsh"></a>
 
-## DeepSeek Harness (DSH) 官方 IDE 插件
+## DeepSeek Harness (DSH) 插件
 
 **环境要求**：Node.js 22+ 与 DeepSeek Harness Desktop `0.3.0-rc.4+`（已在 `0.3.0-rc.5` 实测通过）。
 
