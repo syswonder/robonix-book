@@ -16,6 +16,7 @@ const sidebars: SidebarsConfig = {
         'getting-started/hub-console',
         'getting-started/quickstart',
         'getting-started/client',
+        'getting-started/ai-agent-ide',
       ],
     },
     {
