@@ -542,7 +542,7 @@ panels:
 2. 把 `name` 和 `title` 改成包内唯一的入口名和显示名称。网页用 `type: http`，把 `port` 改成服务实际监听的端口。页面在子路径时加上 `path: /dashboard/`，默认路径是 `/`。
 3. 若地址和端口固定，可省略示例中的四行 `*_config`、`*_env`。若服务使用可配置端口，`port_config` 填部署条目中的配置键，`port_env` 填环境变量名。例如 Scene 优先读取 `web_port`，其次读取 `SCENE_WEB_PORT`，最后使用 `50107`。有效端口为 `0` 时会跳过这个入口。
 4. 确认部署包含该包和 `client_gateway`。首次加入软件包时先在部署目录运行 `rbnx build`，再运行 `rbnx boot`。启动时 `rbnx` 将软件包名和入口名组合成 Link ID，并绑定到部署中的提供方。
-5. 在 `/api/v1/links` 中查找 `source` 为 `package` 的记录。以 Scene 为例，ID 是 `com.robonix.system.scene/scene`。如果提供方尚未激活，先检查其启动日志。
+5. 在 `/api/v1/links` 中查找 `source` 为 `package` 的记录。以 Scene 为例，ID 是 `robonix.system.scene/scene`。如果提供方尚未激活，先检查其启动日志。
 
 旧版本清单可能使用 `visualization.links`。当前版本只在没有顶层 `panels` 时才读取该字段。即使写的是 `panels: []`，旧字段也不会生效。包清单用 `type` 和 `port`，部署固定入口用 `kind` 和 `upstream_url`，两段配置不能直接互换。
 
