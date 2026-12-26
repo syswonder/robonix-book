@@ -1,20 +1,24 @@
 ---
-title: AI 编程环境与 Agent 工具链
-sidebar_label: AI 编程环境与 Agent 工具链
+title: AI 编程环境与 Agent 对接指南
+sidebar_label: AI 编程环境与 Agent 对接
 ---
 
-# AI 编程环境与 Agent 工具链
+# AI 编程环境与 Agent 对接指南
 
-Robonix 1.2 为开发者提供职责清晰的两套官方 AI 编程工具链，同时支持**真机机器人**与**仿真环境**：
+Robonix 1.2 为开发者提供两套职责清晰、配置互通的官方 AI 编程工具链，同时覆盖**真实机器人硬件（Jetson Orin / 工控机 / 局域网或 Tailscale 真机）**与**本地仿真环境**：
 
 - **DeepSeek Harness (DSH) 官方 IDE 插件**：[`syswonder/dsh-robonix-plugin`](https://github.com/syswonder/dsh-robonix-plugin) —— 面向 DSH Desktop 的可视化侧栏工作台（开发 / 机器人 / 仿真 / 连接）。
-- **通用多 Agent 工具链**：[`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) —— 面向 **Codex、Claude Code、Antigravity、Qoder、Trae、Cursor** 的标准 stdio MCP Server、Agent Skills 与一键接入 CLI。
+- **通用 AI Agent 工具链（MCP + Skills）**：[`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) —— 面向 **Codex、Claude Code、Antigravity、Qoder、Trae、Cursor** 的零依赖标准 stdio MCP Server、Agent Skill 与一键接入 CLI。
 
-两者共享 `~/.config/robonix-dsh/connection.json` 目标配置，切换真机或仿真环境无缝互通。
+两套工具共享 `~/.config/robonix-dsh/connection.json` 目标主机配置，在 DSH 中切换实验室真机或仿真环境后，其他 MCP Agent 也可直接同步生效。
 
-## 1. DeepSeek Harness (DSH) 官方 IDE 插件
+---
 
-环境要求：Node.js 22+ 与 DeepSeek Harness Desktop `0.3.0-rc.4+`（已在 `0.3.0-rc.5` 实测通过）。
+<a id="dsh"></a>
+
+## DeepSeek Harness (DSH) 官方 IDE 插件
+
+**环境要求**：Node.js 22+ 与 DeepSeek Harness Desktop `0.3.0-rc.4+`（已在 `0.3.0-rc.5` 实测通过）。
 
 ```bash
 git clone https://github.com/syswonder/dsh-robonix-plugin.git
@@ -26,7 +30,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 "$DSH" plugin --profile desktop add "$dest/$archive"
 ```
 
-重启 DeepSeek Harness Desktop，在右侧边栏打开 **Robonix** 面板即可使用四个专注页签：
+重启 DeepSeek Harness Desktop 后，在右侧边栏打开 **Robonix** 面板，即可获得四个专注页签：
 
 | 页签 | 核心能力 |
 | --- | --- |
@@ -35,28 +39,109 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 | **仿真（Sim）** | 可选的 MuJoCo / EmbodiedOSWorld 实时相机预览、2D 导航地图、WASD/自由视角控制与场景库。 |
 | **连接（Target）** | 管理多个**目标环境配置集**（如实验室真机、Jetson Orin、开发机仿真），支持 Local / SSH / WSL2 一键**自动检测（`env.probe`）**、Atlas 地址配置与写操作安全开关。 |
 
-## 2. 接入日常 AI 编程工具（Codex / Claude Code / Antigravity / Qoder / Trae / Cursor）
+---
 
-使用独立维护的 [`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) 一条命令完成 MCP Server 与 `robonix-dev` Skill 配置（需 Node.js 20+，无需 `npm install`）：
+## 通用前置准备（`robonix-agent-kit`）
+
+以下 6 款主流 AI 编程工具均通过 [`syswonder/robonix-agent-kit`](https://github.com/syswonder/robonix-agent-kit) 一键对接（仅需本机 Node.js 20+，无需 `npm install`）：
 
 ```bash
 git clone https://github.com/syswonder/robonix-agent-kit.git
 cd robonix-agent-kit
-
-# 对接真机或远程开发机（本机 Linux 开发改为 --mode local 并省略 --host）
-node bin/robonix-agent.js setup claude      --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
-node bin/robonix-agent.js setup codex       --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
-node bin/robonix-agent.js setup antigravity --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
-node bin/robonix-agent.js setup qoder       --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
-node bin/robonix-agent.js setup trae        --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
-node bin/robonix-agent.js setup cursor      --mode ssh --host <真机或开发机SSH别名> --project ~/robonix --atlas <真机IP>:50051
 ```
 
-只想预览配置片段而不写入本地文件，可运行 `node bin/robonix-agent.js print <agent>` 或加 `--dry-run`。
+> 参数说明：
+> - **对接真机 / 远程开发机**：使用 `--mode ssh --host <SSH别名或IP> --project ~/robonix --atlas <真机IP>:50051`
+> - **本机 Linux 开发**：使用 `--mode local --project ~/robonix --atlas localhost:50051`
+> - **仅预览配置不落盘**：追加 `--dry-run`，或执行 `node bin/robonix-agent.js print <agent>`
+> - **允许智能体执行构建/测试/单包启动**：在可信环境追加 `--write`（默认只读诊断）
 
-> **提示**：主仓库 `syswonder/robonix` 根目录已内置 `.agents/skills/robonix-dev/SKILL.md`，克隆主仓库后，主流 Agent 会自动加载 Robonix 1.2 的排障五步法与单包热接入真机工作流。
+---
 
-## 3. 默认安全策略
+<a id="codex"></a>
 
-- **只读诊断默认开放**：`env.probe`、`robot.doctor`、`robot.inspect`、`robot.tools`、`robot.contracts`、`robot.describe`、`robot.channels`、`robot.logs`、`project.list`、`project.validate` 均默认可用，可放心连接真机排障。
-- **写操作与任务下发显式授权**：构建、启动/停止进程、写入文件与 `robot.ask` 默认受保护，仅在显式开启 **允许智能体写操作**（或 MCP 传入 `--write` / `ROBONIX_AGENT_WRITE=1`）时开放。
+## OpenAI Codex
+
+自动写入 `~/.codex/config.toml`（`[mcp_servers.robonix]`）并安装 `~/.agents/skills/robonix-dev/SKILL.md`：
+
+```bash
+node bin/robonix-agent.js setup codex \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+<a id="claude-code"></a>
+
+## Claude Code
+
+在目标项目写入 `.mcp.json` 并安装 `~/.claude/skills/robonix-dev/SKILL.md`：
+
+```bash
+node bin/robonix-agent.js setup claude \
+  --workspace /path/to/robonix \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+<a id="antigravity"></a>
+
+## Google Antigravity
+
+注册 `~/.gemini/antigravity/mcp_config.json` 并安装 `~/.agents/skills/robonix-dev/SKILL.md`：
+
+```bash
+node bin/robonix-agent.js setup antigravity \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+<a id="qoder"></a>
+
+## Qoder
+
+在工作区生成 `.qoder/mcp.json`、`.qoder/rules/robonix.md` 并安装 `~/.agents/skills/robonix-dev/SKILL.md`：
+
+```bash
+node bin/robonix-agent.js setup qoder \
+  --workspace /path/to/robonix \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+<a id="trae"></a>
+
+## Trae
+
+在工作区生成 `.trae/mcp.json`、`.trae/rules/robonix.md` 并安装 `~/.agents/skills/robonix-dev/SKILL.md`：
+
+```bash
+node bin/robonix-agent.js setup trae \
+  --workspace /path/to/robonix \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+<a id="cursor"></a>
+
+## Cursor
+
+在工作区生成 `.cursor/mcp.json` 与 `.cursor/rules/robonix.mdc`：
+
+```bash
+node bin/robonix-agent.js setup cursor \
+  --workspace /path/to/robonix \
+  --mode ssh --host <robot-or-dev-host> --project ~/robonix --atlas <robot-ip>:50051
+```
+
+---
+
+## 典型开发与真机排障工作流
+
+接入任意 Agent 后，你可以直接用自然语言让它完成以下任务：
+
+1. **一键体检环境**：调用 `robonix_runtime (env.probe)` 与 `robonix_robot (robot.doctor)` 检查 `rbnx`、ROS 2、Docker、JetPack/GPU 与 Atlas 连通性。
+2. **真机五步排障**：按 `robot.contracts` → `robot.inspect` → `robot.tools` → `robot.describe` / `robot.channels` → `robot.logs`（按 Tag 与 Level 过滤 Scribe 日志）快速定位“节点未激活”或“Pilot 看不到新技能”的问题。
+3. **单包热接入真机验证**：使用 `project.new` / `project.validate` / `project.codegen` / `project.build` / `project.test` 迭代技能，然后通过 `project.start` 指定 `atlas: "<robot-ip>:50051"` 将本地技能热挂载到运行中的真机验证，无需重启整机。
+
+> 主仓库 `syswonder/robonix` 根目录已原生内置 `.agents/skills/robonix-dev/SKILL.md`，克隆主仓库后即可自动生效。
+
+## 默认安全模型
+
+- **只读诊断默认放行**：`env.probe`、`robot.doctor`、`robot.inspect`、`robot.tools`、`robot.contracts`、`robot.describe`、`robot.channels`、`robot.logs`、`project.list`、`project.validate` 默认可用，可安全连接真机。
+- **写操作与硬件指令显式授权**：构建、启停进程、修改文件与 `robot.ask` 默认受保护，仅在显式开启写权限开关（DSH 连接页或 MCP `--write` / `ROBONIX_AGENT_WRITE=1`）后开放。
+- **零 Shell 拼接**：所有 Local / WSL2 / SSH 远程调用均以固定 Python Worker + Base64 JSON 经 stdin 传递。
