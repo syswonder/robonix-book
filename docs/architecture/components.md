@@ -48,7 +48,7 @@ Soma 使用的 `soma.yaml` 是一台机器人的**本体描述文件**，不是 
 
 ## 主仓库目录与组织结构
 
-自 Robonix 起，`syswonder/robonix` 主仓库采用统一的 Monorepo 结构，同时托管操作系统核心运行时、标准能力契约、以及官方维护的内置原语、服务、技能和参考本体部署：
+`syswonder/robonix` 主仓库采用统一的 Monorepo 结构，同时托管操作系统核心运行时、标准能力契约、以及官方维护的内置原语、服务、技能和参考本体部署：
 
 ```text
 robonix/
@@ -58,7 +58,7 @@ robonix/
 ├── tools/           # 命令行与代码生成工具（rbnx / robonix-codegen）
 ├── primitives/      # 官方内置硬件与基础原语，按接口族分目录：
 │                    #   arm/ audio/ camera/ chassis/ description/ gnss/ gripper/ hand/ health/ imu/ lidar/ plc/
-├── services/        # 官方内置通用服务（navigation / navigation_outdoor / mapping_outdoor / localization_outdoor /
+├── services/        # 官方内置通用服务（mapping / navigation / navigation_outdoor / mapping_outdoor / localization_outdoor /
 │                    #   arm_manipulation / grasp_planning / speech / voiceprint / memory / client_gateway / verifier/*）
 ├── skills/          # 官方内置通用技能（explore / pick）
 ├── robots/          # 官方参考整机与仿真部署清单（含本体私有原语/配置/URDF 引用）

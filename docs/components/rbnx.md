@@ -14,7 +14,7 @@ title: rbnx 命令行工具
 ## 安装与登记 Robonix 源码位置
 
 ```bash
-cd robonix && make install     # rbnx、codegen、atlas、executor、soma、vitals、pilot、liaison → ~/.cargo/bin
+cd robonix && make install     # rbnx、codegen 及 9 个内置系统组件（atlas/chronos/executor/sentinel/keystone/soma/vitals/pilot/liaison）→ ~/.cargo/bin
 ```
 
 `make install` 末尾会自动执行 `rbnx setup`，把当前克隆的绝对路径写进 `~/.robonix/config.yaml`。此后在磁盘任何位置调用 `rbnx path` 都能解析到源码树内的路径。
@@ -28,6 +28,13 @@ rbnx setup /path/to/another/robonix
 多数子命令需要它：代码生成要找 `capabilities/lib` 下的 IDL 树，构建要找 `system/atlas/proto`，Python 软件包要找 `pylib/robonix-api`。
 
 ## 命令速查
+
+### 环境诊断与预编译镜像
+
+| 命令 | 作用 |
+|---|---|
+| `rbnx doctor [--json] [--online]` | 检查本机源码树登记、工具链（Rust / Python / uv / ROS 2 / CMake）、Docker 与 GPU/JetPack、磁盘空间、LLM 配置与网络代理；加 `--online` 额外探测 GitHub、GHCR 镜像源、Rustup 与 PyPI 连通性 |
+| `rbnx pull-images [--tag TAG] [--only LIST] [--mirrors LIST] [--namespace NS] [--force]` | 通过国内/GHCR 镜像源拉取 Robonix 预编译 Docker 镜像（自动按架构选 `dev-amd64` / `dev-arm64`，Jetson 上的 `mapping` 自动选 `dev-jetpack-arm64`）并打上本地标签，跳过 15–25 分钟冷构建 |
 
 ### 构建与代码生成
 
@@ -67,6 +74,13 @@ rbnx setup /path/to/another/robonix
 | `rbnx chat` | 交互式 TUI，Esc 取消当前推理，Ctrl-C 退出 |
 | `rbnx ask "..."` | 单轮任务，结果打到标准输出后退出 |
 
+### 身份认证（Keystone）
+
+| 命令 | 作用 |
+|---|---|
+| `rbnx login [USERNAME] [--server SERVER]` | 使用用户名和密码登录 Keystone（默认经 `localhost:50051` 或 `ROBONIX_ATLAS` 发现 Keystone） |
+| `rbnx logout [--server SERVER]` | 注销并吊销当前 Keystone 登录会话 |
+
 ### 其他
 
 | 命令 | 作用 |
@@ -76,10 +90,47 @@ rbnx setup /path/to/another/robonix
 | `rbnx path KEY` | 解析源码树内的路径。KEY 取 `root`、`rust`、`capabilities`、`interfaces-lib`、`runtime-proto`、`robonix-api` |
 | `rbnx docs` | 重新生成手册的能力约定与 ROS IDL 参考 |
 | `rbnx config [-p PATH] [-s]` | 查看或设置软件包存储路径 |
+| `rbnx version [--json]` | 输出当前 `rbnx` 版本与构建 commit；`--json` 同时输出 `rbnx path root` 解析到的源码目录 |
 
 每个子命令的详细用法见 `rbnx <cmd> --help`。
 
 ## 常用流程
+
+### 环境自检（`rbnx doctor`）
+
+首次安装、更换网络环境或部署启动报错时，先运行环境诊断：
+
+```bash
+rbnx doctor              # 本地检查：源码登记、工具链、Docker/GPU/JetPack、磁盘、LLM 配置
+rbnx doctor --online     # 追加在线探测 GitHub、GHCR 镜像源、Rustup 与 PyPI 连通性
+rbnx doctor --json       # 输出机器可读 JSON 报告，便于脚本或排障附带
+```
+
+检查项按 `PASS` / `WARN` / `FAIL` 分级，并在存在缺失或异常时给出可直接执行的修复命令。
+
+### 拉取预编译镜像（`rbnx pull-images`）
+
+`mapping`、`nav2`、`explore`、`scene` 和 Webots 仿真依赖预构建 Docker 镜像。直接运行 `rbnx pull-images` 可从镜像源拉取并自动打上本地镜像标签，避免首次构建耗时过长：
+
+```bash
+rbnx pull-images                                    # 拉取当前平台适用的全部标准镜像（已存在自动跳过）
+rbnx pull-images --only mapping,nav2,explore        # 只拉取指定服务子集
+rbnx pull-images --force                            # 即使本地已有镜像也强制重新拉取
+rbnx pull-images --mirrors ghcr.nju.edu.cn,ghcr.io  # 自定义镜像源优先级
+```
+
+当前支持的标准镜像短名（`--only` 可选值）：
+
+| 短名 | 远端镜像名 | 本地标签 | 平台说明 |
+|---|---|---|---|
+| `webots-sim` | `robonix-webots-sim` | `robonix_tiago_sim-sim:latest` | 仅 x86_64 |
+| `mapping` | `robonix-mapping` | `robonix-mapping:latest` | x86_64 / arm64；Jetson 默认拉 `dev-jetpack-arm64` |
+| `nav2` | `robonix-nav2` | `robonix-nav2:latest` | x86_64 / arm64 |
+| `explore` | `robonix-explore` | `robonix-explore:latest` | x86_64 / arm64 |
+| `scene` | `robonix-scene` | `robonix-scene:latest` | x86_64 / arm64 |
+| `scene-dualmap` | `robonix-scene-dualmap` | `robonix-scene-dualmap:latest` | 仅 x86_64 |
+
+默认镜像源顺序为 `ghcr.nju.edu.cn,ghcr.m.daocloud.io,ghcr.io`，默认命名空间为 `robonix-os`；均可通过命令行参数或环境变量覆盖。详细安装流程见[安装指南](../getting-started/installation.md)与[Jetson 安装指南](../getting-started/jetson-install.md)。
 
 ### 启动 Robonix
 
@@ -116,9 +167,9 @@ rbnx shutdown
 
 ## 内置系统组件
 
-`rbnx boot` 按依赖顺序启动清单里声明的内置组件：Atlas、Executor、Soma、Vitals、Pilot、Liaison。清单里没有的组件不会启动，只有一个例外：部署包含原语或技能时会自动补上 Soma。
+`rbnx boot` 按依赖顺序启动清单里声明的内置组件：Atlas、Chronos、Executor、Sentinel、Keystone、Soma、Vitals、Pilot、Liaison。清单里没有的组件不会启动，只有一个例外：部署包含原语或技能时会自动补上 Soma。
 
-`system.<name>` 的处理分两种情况。`atlas`、`executor`、`pilot`、`liaison`、`soma`、`vitals` 是随 Robonix 发布的二进制。整个 `config` 块序列化成 JSON 由 `--config-json` 传入，其中若干字段另外翻译成独立的命令行参数。`scene` 不是二进制而是软件包，位于 `<robonix 源码>/system/scene/`，与普通软件包一样通过 `Driver(CMD_INIT)` 收配置，不经过命令行。例如：
+`system.<name>` 的处理分两种情况。`atlas`、`chronos`、`executor`、`sentinel`、`keystone`、`pilot`、`liaison`、`soma`、`vitals` 是随 Robonix 发布的二进制。整个 `config` 块序列化成 JSON 由 `--config-json` 传入，其中若干字段另外翻译成独立的命令行参数。`scene` 不是二进制而是软件包，位于 `<robonix 源码>/system/scene/`，与普通软件包一样通过 `Driver(CMD_INIT)` 收配置，不经过命令行。例如：
 
 ```yaml
 system:
@@ -140,6 +191,8 @@ system:
 | `ROBONIX_DRIVER_INIT_TIMEOUT_S` | `90` | `Driver(CMD_INIT)` 与 `Driver(CMD_ACTIVATE)` 共用的单次 RPC 超时 |
 | `ROBONIX_LLM_CATALOG` | 未设置 | 模型目录路径，覆盖清单的 `model_catalog:` 和 `~/.robonix/models.yaml` |
 | `ROBONIX_LLM_METRICS_DIR` | `rbnx boot` 默认设为 `<deploy>/rbnx-boot/llm-metrics/`，已有值优先 | 模型用量记录目录 |
+| `ROBONIX_GHCR_MIRRORS` | `ghcr.nju.edu.cn,ghcr.m.daocloud.io,ghcr.io` | `rbnx pull-images` 使用的容器镜像源顺序（逗号分隔），低于 `--mirrors` |
+| `ROBONIX_IMAGE_NAMESPACE` | `robonix-os` | `rbnx pull-images` 使用的远端镜像命名空间，低于 `--namespace` |
 
 `ROBONIX_DRIVER_INIT_TIMEOUT_S` 是排障工具，不是常规配置。一个组件在 90 秒里初始化或激活不完，通常是被某个外部资源阻塞（例如上一次部署没有完全退出、端口仍被占用），调大它只会把问题推后。先用日志确认时间花在哪一步。
 

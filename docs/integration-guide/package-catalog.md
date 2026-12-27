@@ -85,7 +85,7 @@ Robonix 采用清晰的**双层收录机制**：主仓库 [`syswonder/robonix`](
 
 主仓库 `robots/` 收录各硬件平台与仿真环境的标准部署清单模板（含本体私有封装与 `deploy/` 变体）：
 
-- **实体本体**：`agilex-piper-pick`、`agilex-ranger-piper`、`aubo-i10h-b0`、`beingbeyond-d1`、`beingbeyond-d1-edu`、`cyanroot-nianzhu-1y`、`deep-robotics-lynx-s10`、`hdu-cartesian`、`jaka-lumi-tg9801`、`jaka-mini-o6`、`jaka-mini-tg9801`、`lbbbd-ltg1000-b6`、`linker-o6-standalone`、`qmzs-arm7aix-o6`、`unitree-go2`、`unitree-go2w`
+- **实体本体**：`agilex-piper-pick`、`agilex-ranger-piper`、`aubo-i5h`、`aubo-i10h-b0`、`beingbeyond-d1`、`beingbeyond-d1-edu`、`cyanroot-nianzhu-1y`、`deep-robotics-lite3`、`deep-robotics-lynx-s10`、`hdu-cartesian`、`jaka-lumi-tg9801`、`jaka-mini-o6`、`jaka-mini-tg9801`、`lbbbd-ltg1000-b6`、`linker-o6-standalone`、`qmzs-arm7aix-o6`、`unitree-go2`、`unitree-go2w`、`wowrobo-roboarm`
 - **仿真部署**：`agilex-piper-o6/deploy/mujoco`、`pal-tiago/deploy/webots`、`syswonder-minecraft-bot`
 
 ## 3. 向软件包目录提交第三方包

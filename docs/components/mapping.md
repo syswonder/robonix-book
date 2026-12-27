@@ -202,14 +202,22 @@ theta: 0.0
 
 ### 调整 SLAM Toolbox 参数
 
-`slam_toolbox_params` 可覆盖以下默认值，键须在表中，值须为正数。
+`slam_toolbox_params` 支持按本体部署覆盖以下参数（未设置时保持公共默认值，不影响其他机型）；键须在表中，未知键会在初始化时报错拒绝：
 
-| 参数 | 默认值 | 用途 |
-| --- | ---: | --- |
-| `min_travel_m` | 0.1 | 新增图节点所需的移动距离（米） |
-| `min_heading_rad` | 0.1 | 新增图节点所需的转动角度（弧度） |
-| `scan_buffer` | 30 | 用于匹配的近期扫描数量（整数） |
-| `loop_search_m` | 2.5 | 闭环搜索半径（米） |
+| 参数 | 类型 / 默认值 | 用途 |
+| --- | --- | --- |
+| `min_travel_m` | 正数 / `0.1` | 新增图节点所需的移动距离（米） |
+| `min_heading_rad` | 正数 / `0.1` | 新增图节点所需的转动角度（弧度） |
+| `scan_buffer` | 正整数 / `30` | 用于匹配的近期扫描数量 |
+| `loop_search_m` | 正数 / `2.5` | 闭环候选节点搜索半径（米，`loop_search_maximum_distance`） |
+| `max_laser_range_m` | 正数 / `12.0` | 栅格化与匹配使用的最大激光量程（米），建议按实际雷达 `range_max` 设置（如 6 m Hokuyo 设为 `6.0`） |
+| `loop_search_space_m` | 正数 / 引擎默认 | 闭环相关搜索网格尺寸（米，`loop_search_space_dimension`）；在短量程窄视场雷达或对称室内场景中收紧（如 `2.0`）可避免跨房间误回环 |
+| `loop_response_coarse` | 正数 / `0.4` | 闭环粗匹配最小响应阈值（`loop_match_minimum_response_coarse`） |
+| `loop_response_fine` | 正数 / `0.5` | 闭环精匹配最小响应阈值（`loop_match_minimum_response_fine`） |
+| `loop_max_variance_coarse` | 正数 / `2.0` | 闭环粗匹配允许的最大方差（`loop_match_maximum_variance_coarse`） |
+| `min_distance_penalty` | 正数 / 引擎默认 | 扫描匹配最小距离惩罚（`minimum_distance_penalty`，如 `0.5`） |
+| `use_response_expansion` | 布尔 / 引擎默认 | 闭环匹配失败时是否允许 Karto 自动扩大搜索空间（`use_response_expansion`） |
+| `ceres_loss_function` | `None` \| `HuberLoss` \| `CauchyLoss` / 引擎默认 | Ceres 位姿图优化鲁棒核函数；启用 `HuberLoss` 可抑制单条异常闭环边拉歪整图 |
 
 服务会检查扫描对应的 TF、倾斜与运动异常。可选 `scan_height_guard_enabled: true` 会拒收相对首帧高度变化超过 4 cm 的扫描。正常移动的机身若需要升降，可保留默认关闭。倾角检测需要 TF 中的完整姿态。
 
