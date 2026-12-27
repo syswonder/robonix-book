@@ -80,12 +80,14 @@ def group_legacy_driver_contracts(text: str) -> str:
     if not rows:
         return text
 
+    header = re.search(r'^\| 能力约定 ID \|[^\n]+\n\|[-|]+\n', text, re.MULTILINE)
+    if not header or '\n## primitive\n' not in text:
+        return text
+
     text = LEGACY_DRIVER_ROW.sub('', text)
     text = re.sub(r'\n{3,}', '\n\n', text)
-    text = text.replace('|---|---|---|---|---|---|\n\n|', '|---|---|---|---|---|---|\n|')
     marker = '\n## primitive\n'
-    if marker not in text:
-        return text
+    text = text.replace(header[0] + '\n|', header[0] + '|')
 
     compatibility = (
         '\n:::warning[后向兼容：已有命名空间 Driver]\n'
@@ -94,8 +96,7 @@ def group_legacy_driver_contracts(text: str) -> str:
         '`robonix/lifecycle/driver`；同一提供方不能同时注册两种 Driver。'
         '维护和迁移步骤见[软件包与部署清单规范]'
         '(../integration-guide/packaging-spec.md#42-已有命名空间-driver-的兼容流程)。\n\n'
-        '| 能力约定 ID | 接口含义 | kind | mode | 载荷（IDL） | 能力约定 TOML |\n'
-        '|---|---|---|---|---|---|\n'
+        + header[0]
         + '\n'.join(rows)
         + '\n:::\n'
     )

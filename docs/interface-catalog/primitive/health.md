@@ -19,4 +19,6 @@
 
 `HealthState.voltage`、`HealthState.remaining_s` 以及各 `SensorReading` 的不可用数值都用 `-1` 表示未知。提供方必须填写稳定的传感器 `name`，不要把未知值填成 `0`；`stream` 每个采集周期发送一个 `HealthState`。
 
-Robonix 源码树当前不包含可直接部署的真实设备健康原语。硬件部署需要按[供应商接入指南](../../integration-guide/vendor-onboarding.md)创建提供方，在 `package_manifest.yaml` 中只列出运行时真实声明的接口，并运行 `rbnx codegen -p <package>`。现有 Piper 路径中的 `health_piper` 也是部署侧软件包，不是仓库内置实现。
+仓库中的 `robots/cyanroot-nianzhu-1y/primitives/jetson_health` 读取 Jetson 的温度和供电数据。Webots 的 `tiago_health` 提供模拟遥测，Piper 的 `robots/agilex-piper-pick/deploy/vitals-demo/primitives/piper_health` 用于 Vitals 演示。
+
+接入其他设备时，可按[供应商接入指南](../../integration-guide/vendor-onboarding.md)创建提供方，在 `package_manifest.yaml` 中只列出运行时真实声明的接口，并运行 `rbnx codegen -p <package>`。

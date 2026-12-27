@@ -8,8 +8,8 @@
 :::warning[后向兼容：已有命名空间 Driver]
 下表只记录仍由旧软件包自行维护的命名空间 Driver 和 Driver TOML。这些能力约定目前仍可使用，但计划迁移到共享 `robonix/lifecycle/driver`；同一提供方不能同时注册两种 Driver。维护和迁移步骤见[软件包与部署清单规范](../integration-guide/packaging-spec.md#42-已有命名空间-driver-的兼容流程)。
 
-| 能力约定 ID | 接口含义 | kind | mode | 载荷（IDL） | 能力约定 TOML |
-|---|---|---|---|---|---|
+| 能力约定 ID | 接口含义 | Pilot 可见 | kind | mode | 载荷（IDL） | 能力约定 TOML |
+|---|---|---|---|---|---|---|
 | `robonix/primitive/arm/driver` | Legacy-compatible lifecycle interface for arm primitive providers. | 是 | primitive | `rpc` | [`lifecycle/srv/Driver.srv`](idl.md#lifecycle-srv-driver-srv) | `primitive/arm/driver.v1.toml` |
 | `robonix/primitive/audio/driver` | Legacy-compatible lifecycle interface for audio primitive providers. | 是 | primitive | `rpc` | [`lifecycle/srv/Driver.srv`](idl.md#lifecycle-srv-driver-srv) | `primitive/audio/driver.v1.toml` |
 | `robonix/primitive/camera/driver` | Legacy-compatible lifecycle interface for camera primitive providers. | 是 | primitive | `rpc` | [`lifecycle/srv/Driver.srv`](idl.md#lifecycle-srv-driver-srv) | `primitive/camera/driver.v1.toml` |
