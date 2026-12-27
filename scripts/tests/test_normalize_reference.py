@@ -28,6 +28,16 @@ class GroupLegacyDriverContractsTest(unittest.TestCase):
 """
 
         normalized = NORMALIZE_REFERENCE.group_legacy_driver_contracts(text)
+        current = text.replace("| 接口含义 |", "| 接口含义 | Pilot 可见 |")
+        current = current.replace("|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|")
+        current = current.replace("| primitive |", "| 是 | primitive |").replace("| system |", "| 是 | system |")
+        updated = NORMALIZE_REFERENCE.group_legacy_driver_contracts(current)
+        table = updated.split(":::warning", 1)[1].split(":::", 1)[0]
+        lines = [line for line in table.splitlines() if line.startswith("|")]
+        self.assertIn("Pilot 可见", lines[0])
+        self.assertEqual([line.count("|") for line in lines], [8, 8, 8, 8])
+        self.assertEqual(NORMALIZE_REFERENCE.group_legacy_driver_contracts(updated), updated)
+
         warning, primary = normalized.split("## primitive", maxsplit=1)
         compatibility = warning.split(
             ":::warning[后向兼容：已有命名空间 Driver]", maxsplit=1
