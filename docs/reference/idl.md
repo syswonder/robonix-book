@@ -6,7 +6,7 @@ hide_table_of_contents: true
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 425 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
+本页收录从 IDL 包含根（`rbnx docs --include`，默认 `capabilities/lib/`）收集的全部 ROS IDL（`.msg` / `.srv`）原文，按 ROS 包分组（共 426 个文件）。[能力约定参考](contracts.md) 的载荷列链到这里对应的锚点。
 
 <details className="idl-package-index">
 <summary>展开 ROS package 索引</summary>
@@ -2455,6 +2455,23 @@ float64 variance_rad2
 ```
 
 ## keystone
+
+### AdminCreateUser `srv` {/* #keystone-srv-admincreateuser-srv */}
+
+`keystone/srv/AdminCreateUser.srv`
+
+```rosidl
+string session_token
+string username
+string display_name
+string email
+string password
+string[] roles
+bool enabled
+bool password_change_required
+---
+keystone/User user
+```
 
 ### AdminDeleteUser `srv` {/* #keystone-srv-admindeleteuser-srv */}
 

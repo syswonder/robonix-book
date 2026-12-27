@@ -80,8 +80,18 @@ rbnx setup /path/to/another/robonix
 
 | 命令 | 作用 |
 |---|---|
-| `rbnx login [USERNAME] [--server SERVER]` | 使用用户名和密码登录 Keystone（默认经 `localhost:50051` 或 `ROBONIX_ATLAS` 发现 Keystone） |
+| `rbnx login [USERNAME] [--server SERVER]` | 使用用户名和密码登录 Keystone（默认经 `localhost:50051` 或 `ROBONIX_ATLAS` 发现 Keystone）；首次使用一次性引导密码登录时自动进入强制改密 |
 | `rbnx logout [--server SERVER]` | 注销并吊销当前 Keystone 登录会话 |
+| `rbnx user whoami [--json]` | 查看当前已登录用户信息（别名 `rbnx user me`） |
+| `rbnx user passwd` | 修改当前已登录用户的密码并吊销其其他活跃会话（别名 `rbnx user change-password`） |
+| `rbnx user profile [--display-name NAME] [--email EMAIL] [--json]` | 查看或更新当前已登录用户的显示名与邮箱 |
+| `rbnx user create USER [--display-name NAME] [--email EMAIL] [--role ROLES] [--disabled] [--require-password-change] [--password-stdin] [--json]` | 管理员直接创建用户（无需开启公开注册，别名 `rbnx user add`） |
+| `rbnx user register USER [--display-name NAME] [--email EMAIL] [--password-stdin] [--login] [--json]` | 公开注册开启时自助注册普通账户（`--login` 可直接保存新会话） |
+| `rbnx user list [--json]` | 管理员列出全部用户及角色、启停与声纹状态（别名 `rbnx user ls`） |
+| `rbnx user update TARGET [--role ROLES] [--enable\|--disable] [--voice-guard true\|false] [--json]` | 管理员修改目标用户（支持传用户名或 `user_id`）的角色、启停或声纹守卫策略（别名 `rbnx user edit`） |
+| `rbnx user enable TARGET` / `rbnx user disable TARGET` | 管理员快速启用或禁用用户（禁用立即吊销其所有活跃会话） |
+| `rbnx user delete TARGET [-y]` | 管理员删除用户（别名 `rbnx user rm`；内置防锁死保护，不能删除最后一个启用的管理员） |
+| `rbnx user signup [on\|off] [--json]` | 管理员查看或开关公开自助注册（`signup_enabled`） |
 
 ### 其他
 

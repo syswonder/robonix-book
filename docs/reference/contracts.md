@@ -2,7 +2,7 @@
 
 > 由 `rbnx docs` 自动生成，请勿手改。
 
-本页罗列 `capabilities/` 下的所有标准能力约定（共 219 条）。
+本页罗列 `capabilities/` 下的所有标准能力约定（共 220 条）。
 载荷列链到对应的 [ROS IDL](idl.md)。概念与字段含义见 [接口目录](../interface-catalog/index.md)。
 
 :::warning[后向兼容：已有命名空间 Driver]
@@ -192,6 +192,7 @@
 | `robonix/system/executor/execute_stream` | Execute one incrementally supplied RTDL plan and stream execution events. | 是 | service | `rpc_bidirectional_stream` | [`executor/srv/ExecuteStream.srv`](idl.md#executor-srv-executestream-srv) | `system/executor/execute_stream.v1.toml` |
 | `robonix/system/executor/get_health` | Return the current health report of the Executor module. | 是 | service | `rpc` | [`module_health/srv/GetModuleHealth.srv`](idl.md#module-health-srv-getmodulehealth-srv) | `system/executor/get_health.toml` |
 | `robonix/system/executor/list_active_plans` | Read the authoritative set of RTDL plans currently owned by Executor without creating a new plan. | 是 | service | `rpc` | [`executor/srv/ListActivePlans.srv`](idl.md#executor-srv-listactiveplans-srv) | `system/executor/list_active_plans.v1.toml` |
+| `robonix/system/keystone/admin_create_user` | Create a user account as an administrator without enabling public signup. | 否 | service | `rpc` | [`keystone/srv/AdminCreateUser.srv`](idl.md#keystone-srv-admincreateuser-srv) | `system/keystone/admin_create_user.v1.toml` |
 | `robonix/system/keystone/admin_delete_user` | Delete a user account as an administrator. | 否 | service | `rpc` | [`keystone/srv/AdminDeleteUser.srv`](idl.md#keystone-srv-admindeleteuser-srv) | `system/keystone/admin_delete_user.v1.toml` |
 | `robonix/system/keystone/admin_reset_voiceprint` | Remove another user's voiceprint binding as an administrator. | 否 | service | `rpc` | [`keystone/srv/AdminResetVoiceprint.srv`](idl.md#keystone-srv-adminresetvoiceprint-srv) | `system/keystone/admin_reset_voiceprint.v1.toml` |
 | `robonix/system/keystone/admin_update_user` | Update a user's enabled state, roles, and voice policy. | 否 | service | `rpc` | [`keystone/srv/AdminUpdateUser.srv`](idl.md#keystone-srv-adminupdateuser-srv) | `system/keystone/admin_update_user.v1.toml` |
