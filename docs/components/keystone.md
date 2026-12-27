@@ -153,6 +153,14 @@ rbnx user passwd
 
 上述命令底层均调用 Keystone 的标准 gRPC 能力约定，客户端或自定义服务也可直接按[身份认证接口目录](../interface-catalog/system/keystone.md)发起调用。
 
+## 多用户数据与会话隔离
+
+启用 Keystone 后，不同登录账户可同时连接并操作机器人，个人对话与长期记忆按 `user_id` 隔离；未启用 Keystone 时全部路径保持原有匿名行为不变：
+
+- **Pilot 对话会话**：每个 `session_id` 绑定创建者 `user_id`（`owner.json`），跨账户续聊或控制会被直接拒绝。
+- **长期记忆（`services/memory`）**：Executor 在下发 `remember` / `hybrid_search` 时自动注入经 Keystone 校验的 `user_id`（并剥离未认证调用伪造的 `user_id`），各账户的记忆读写与检索相互隔离。
+- **Robonix Client**：检测到机器人启用 Keystone 后自动弹出登录窗口（支持首次引导密码强制改密、开启公开注册时自助注册与修改密码），本地对话历史按 `(Atlas 端点, user_id)` 分桶存储；登录会话保存在当前标签页的 `sessionStorage`，多个浏览器标签页可分别登录不同账号同时操作，退出登录立即清空当前视图。
+
 ## 声纹守卫联动（Voice Guard）
 
 当 `Liaison` 启用 `require_keystone: true` 时：
