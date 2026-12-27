@@ -76,6 +76,8 @@ rbnx setup /path/to/another/robonix
 
 ### 身份认证（Keystone）
 
+账户初始化、改密、多用户与角色管理详见[身份认证（Keystone）](keystone.md)，调用权限规则见[安全策略（Sentinel）](sentinel.md)。
+
 | 命令 | 作用 |
 |---|---|
 | `rbnx login [USERNAME] [--server SERVER]` | 使用用户名和密码登录 Keystone（默认经 `localhost:50051` 或 `ROBONIX_ATLAS` 发现 Keystone） |
