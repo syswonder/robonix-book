@@ -191,6 +191,114 @@ Nav2 之后还有一道最终速度守卫，`guard_*` 字段配置它。它解�
 **接入实体机器人时不想让它动。** 把 `velocity_output_topic` 指向 `/robonix/nomotion/cmd_vel`，整条链路照常跑，只是没有人订阅那个话题。
 
 
+## 自然语言导航（VLN）与多命令源仲裁
+
+本页前面的内容围绕目标式导航服务：消费方给出地图坐标系中的目标点，由 Nav2 规划并发布速度。另一类导航把自然语言指令直接变成底盘运动，这里称为视觉语言导航（Vision-Language Navigation，VLN）。社区将这项能力拆成两个独立维护的外部软件包：
+
+| 软件包 | 仓库 | 类型 | 职责 |
+| --- | --- | --- | --- |
+| `robonix.skill.agilex.ranger_mini_v3.lightnav` | [`syswonder/skill-agilex-ranger-lightnav-rbnx`](https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx) | 技能（Skill） | 把一句自然语言指令交给远程 LightNav-0 策略，并输出经本地安全门控的底盘速度 |
+| `robonix.service.chassis_arbiter` | [`syswonder/skill-chassis-arbiter-rbnx`](https://github.com/syswonder/skill-chassis-arbiter-rbnx) | 服务（Service） | 把多个命令源汇聚到唯一输出话题，按先到先得租约仲裁命令所有权 |
+
+LightNav-0 模型本身不在技能仓库中，而是以 `lightnav-serve` 的形式运行在另一台算力主机上；模型服务的构建与启动步骤见技能仓库的 [`docs/MODEL_SERVER.md`](https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx/blob/main/docs/MODEL_SERVER.md)。两个仓库都是主仓库之外的外部软件包，部署清单中用 `url:` 与 `branch: main` 引用，登记规则见[主仓库内置包与软件包目录](../integration-guide/package-catalog.md)。
+
+### 接入 LightNav 技能
+
+前置条件：部署中已有底盘与 RGB-D 相机原语；机器人能接收 `/cmd_vel` 并已配置安全急停；`lightnav-serve` 已在算力主机上运行并可从机器人访问。
+
+```yaml
+skill:
+  - name: lightnav_navigation
+    url: https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx
+    branch: main
+    config:
+      mode: dry-run
+      source_pipeline: true
+      rgb_topic: /camera/color/image_raw
+      depth_topic: /camera/depth/image_raw
+      server_url: ws://MODEL_HOST:8051
+      safety_gate_enabled: true
+      lidar_guard_enabled: false
+```
+
+`MODEL_HOST` 是运行 `lightnav-serve` 的算力主机地址；`rgb_topic` 与 `depth_topic` 要改成部署中相机原语实际发布的话题。技能完整字段见仓库的 [`config.spec`](https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx/blob/main/config.spec) 与 [`config/lightnav_navigation.yaml`](https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx/blob/main/config/lightnav_navigation.yaml)。
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `mode` | `dry-run` | `dry-run` 不创建任何速度发布者，底盘守卫不启动，状态话题照常更新；确认链路与状态后再改为 `live` |
+| `source_pipeline` | `true` | 必须为 `true`，运行技能仓库 `vendor/` 中的上游 `vln_client` 与 `vln_mpc` |
+| `server_url` | 无可用默认值 | LightNav 模型服务地址，格式为 `ws://HOST:PORT`，不带路径；缺失或格式错误时初始化失败 |
+| `require_instruction` | `true` | 启动后保持空闲：没有指令时不向模型发请求、底盘速度为零，状态为 `awaiting-instruction` |
+| `safety_gate_enabled` | `true` | 深度近障碍门控开关；开启时 `depth_topic` 必须有效 |
+| `safety_gate_stop_m` / `safety_gate_release_m` | `0.30` / `0.50` | 前方深度带内出现近于停止距离的表面即输出零速并报 `blocked`，清空到释放距离后恢复 |
+| `lidar_guard_enabled` | `false` | 三维点云势场守卫：按斥力压低前进速度并修正航向，不会绕障 |
+| `selected_source` | `vln` | 命令源互斥选择，可选 `vln` 或 `nav` |
+| `selected_output_topic` / `guard_input_topic` / `guard_output_topic` | `/cmd_vel_nav` / `/cmd_vel_nav` / `/cmd_vel` | 命令源多路复用的输出、底盘守卫的输入与输出；`selected_output_topic` 必须与 `guard_input_topic` 保持一致 |
+| `guard_max_vx_mps` / `guard_max_wz_rps` | `0.25` / `0.40` | 底盘守卫限速 |
+| `guard_min_turn_radius_m` | `0.81` | Ranger Mini V3 最小转弯半径；低于该半径时底盘会丢弃 `linear.x`，守卫负责钳制转角 |
+
+技能的调用入口是能力约定 `robonix/skill/lightnav/task`（MCP），用 `operation` 区分三种操作：
+
+- `set` 与 `instruction`：替换当前指令并阻塞到任务结束（`finished` 或 `stopped`）或超过 `set_block_timeout_s`（默认 `900` 秒）。一个计划节点因此对应一次完整导航，不会在每次控制周期重复下发；
+- `get`：只读当前 `running`、`status` 与 `detail`，不向模型发请求；
+- `stop`：终止当前任务并清空计划；停止后再次 `set` 同一条指令会重新开始。
+
+指令要写成带到达目标的任务句（例如 `Go to the chair and stop.`）。LightNav-0 按句子判断是否已经到达，没有终点的指令可能在任意一帧被判为完成。技能状态包括 `awaiting-instruction`、`running`、`finished`、`stopped` 与 `blocked`。指令通过 `robonix/skill/lightnav/task` 的 `set` 下发；ROS 话题调试脚本入口与状态话题见仓库的 [`docs/USAGE.md`](https://github.com/syswonder/skill-agilex-ranger-lightnav-rbnx/blob/main/docs/USAGE.md)。
+
+三道安全门控都独立于模型，按配置生效：
+
+- **深度近障碍门控**：按 fail-closed 处理，深度帧缺失、过期或有效像素不足都按 `blocked` 停车，不会因为拿不到深度就继续前进；
+- **雷达势场守卫**：只做减速与航向修正，不改变目标，也不提供路径规划或绕障；
+- **底盘守卫**：`mode: live` 时始终启用，执行限速、限加速度、只前进、指令超时归零与转弯半径钳制。
+
+已知限制：技能不做自主避障或路径规划，也不支持倒车；模型服务不可达时自动停车，连续失败达到 `fault_after_failures`（默认 `3`）后清空当前计划。
+
+### 让 Nav2 与 VLN 共用底盘
+
+两个导航源不能同时直接写 `/cmd_vel`。`chassis_arbiter` 作为唯一输出写入者，每个命令源只写自己的请求话题：
+
+```yaml
+service:
+  - name: chassis_arbiter
+    url: https://github.com/syswonder/skill-chassis-arbiter-rbnx
+    branch: main
+    config:
+      output_topic: /cmd_vel
+      sources:
+        nav2: /chassis/request/nav2
+        vln: /chassis/request/vln
+      owner_timeout_s: 0.5
+      publish_hz: 50.0
+      zero_epsilon: 0.005
+```
+
+同时把两个命令源的速度输出改到各自的请求话题：
+
+- 导航服务：在 `config` 中设置 `velocity_output_topic: /chassis/request/nav2`；
+- LightNav 技能：把 `selected_output_topic` 与 `guard_input_topic` 设为同一个技能私有话题（例如 `/ranger/vln/selected_cmd_vel`，避开导航服务默认使用的 `/cmd_vel_nav`），并设置 `guard_output_topic: /chassis/request/vln`。
+
+`sources` 可以写成上表的映射，也可以写成 `{name, topic}` 列表；留空时按 `request_prefix`（默认 `/chassis/request/`）自动发现话题，话题后缀即源名。配置了 `sources` 后只订阅列出的请求话题，前缀下的其他话题会被忽略。完整字段见仓库的 [`config.spec`](https://github.com/syswonder/skill-chassis-arbiter-rbnx/blob/main/config.spec)。
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `output_topic` | `/cmd_vel` | 仲裁器唯一写入的输出话题 |
+| `sources` | `{}`（自动发现） | 源名到请求话题的映射或列表；配置后仅订阅这些话题 |
+| `request_prefix` | `/chassis/request/` | 仅 `sources` 为空时用于自动发现的话题前缀 |
+| `owner_timeout_s` | `0.5` | 所有者无有效非零命令超过该时间后释放租约并归零 |
+| `publish_hz` | `50.0` | 输出话题发布频率 |
+| `zero_epsilon` | `0.005` | 绝对值低于该值的 `vx` 或 `wz` 视为零速命令：持有期间会转发用于停车，但不刷新租约，也不能抢占所有权 |
+| `discovery_interval_s` | `1.0` | 自动发现模式下的重新扫描间隔 |
+
+仲裁规则：
+
+1. 空闲时，第一个发出有限、非零 Twist 的源获得所有权；
+2. 持有期间只转发所有者的命令，其他源的命令被丢弃且不排队；
+3. 所有者的零速命令会被转发，用于停车，但不刷新租约；
+4. 所有者超过 `owner_timeout_s` 没有发送有效非零命令时，租约释放、输出归零，下一个有效非零命令重新抢占；
+5. 非有限值（`NaN`、`inf`）始终丢弃。
+
+仲裁器没有优先级或抢占机制，也不校验速度幅值，限速由各命令源或底盘守卫负责；它只转发 `geometry_msgs/Twist` 的 `linear.x` 与 `angular.z`，不转发 `linear.y`。通过能力约定 `robonix/service/chassis_arbiter/status`（MCP）可以读取当前 `owner`、`owner_nonzero_age_s`、`latest`、各源 `dropped` 与 `accepted` 计数、`transitions`、`last_release` 以及生效的 `config`，其中 `owner` 为 `null` 表示当前空闲并输出零速。使用说明见仓库的 [`docs/USAGE.md`](https://github.com/syswonder/skill-chassis-arbiter-rbnx/blob/main/docs/USAGE.md)。
+
 ## 参考
 
 本页涉及的上游系统出处：
