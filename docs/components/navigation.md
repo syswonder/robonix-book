@@ -227,7 +227,7 @@ skill:
 | --- | --- | --- |
 | `mode` | `dry-run` | `dry-run` 不创建任何速度发布者，底盘守卫不启动，状态话题照常更新；确认链路与状态后再改为 `live` |
 | `source_pipeline` | `true` | 必须为 `true`，运行技能仓库 `vendor/` 中的上游 `vln_client` 与 `vln_mpc` |
-| `server_url` | 无可用默认值 | LightNav 模型服务地址，格式为 `ws://HOST:PORT`，不带路径；缺失或格式错误时初始化失败 |
+| `server_url` | `ws://127.0.0.1:8051` | 默认连接本机。远程部署时填写机器人可访问的 `ws://HOST:PORT` 或 `wss://HOST:PORT` 根地址，不带路径、凭据、查询参数或片段 |
 | `require_instruction` | `true` | 启动后保持空闲：没有指令时不向模型发请求、底盘速度为零，状态为 `awaiting-instruction` |
 | `safety_gate_enabled` | `true` | 深度近障碍门控开关；开启时 `depth_topic` 必须有效 |
 | `safety_gate_stop_m` / `safety_gate_release_m` | `0.30` / `0.50` | 前方深度带内出现近于停止距离的表面即输出零速并报 `blocked`，清空到释放距离后恢复 |
@@ -247,7 +247,7 @@ skill:
 
 三道安全门控都独立于模型，按配置生效：
 
-- **深度近障碍门控**：按 fail-closed 处理，深度帧缺失、过期或有效像素不足都按 `blocked` 停车，不会因为拿不到深度就继续前进；
+- **深度近障碍门控**：默认启用 `safety_gate_require_depth: true`。此时深度帧缺失、过期或有效像素不足都按 `blocked` 停车，不会因为拿不到深度就继续前进；
 - **雷达势场守卫**：只做减速与航向修正，不改变目标，也不提供路径规划或绕障；
 - **底盘守卫**：`mode: live` 时始终启用，执行限速、限加速度、只前进、指令超时归零与转弯半径钳制。
 
@@ -277,7 +277,7 @@ service:
 - 导航服务：在 `config` 中设置 `velocity_output_topic: /chassis/request/nav2`；
 - LightNav 技能：把 `selected_output_topic` 与 `guard_input_topic` 设为同一个技能私有话题（例如 `/ranger/vln/selected_cmd_vel`，避开导航服务默认使用的 `/cmd_vel_nav`），并设置 `guard_output_topic: /chassis/request/vln`。
 
-`sources` 可以写成上表的映射，也可以写成 `{name, topic}` 列表；留空时按 `request_prefix`（默认 `/chassis/request/`）自动发现话题，话题后缀即源名。配置了 `sources` 后只订阅列出的请求话题，前缀下的其他话题会被忽略。完整字段见仓库的 [`config.spec`](https://github.com/syswonder/skill-chassis-arbiter-rbnx/blob/main/config.spec)。
+`sources` 可以写成上例的映射，也可以写成 `{name, topic}` 列表；留空时按 `request_prefix`（默认 `/chassis/request/`）自动发现话题，话题后缀即源名。配置了 `sources` 后只订阅列出的请求话题，前缀下的其他话题会被忽略。完整字段见仓库的 [`config.spec`](https://github.com/syswonder/skill-chassis-arbiter-rbnx/blob/main/config.spec)。
 
 | 字段 | 默认值 | 含义 |
 | --- | --- | --- |
@@ -286,15 +286,15 @@ service:
 | `request_prefix` | `/chassis/request/` | 仅 `sources` 为空时用于自动发现的话题前缀 |
 | `owner_timeout_s` | `0.5` | 所有者无有效非零命令超过该时间后释放租约并归零 |
 | `publish_hz` | `50.0` | 输出话题发布频率 |
-| `zero_epsilon` | `0.005` | 绝对值低于该值的 `vx` 或 `wz` 视为零速命令：持有期间会转发用于停车，但不刷新租约，也不能抢占所有权 |
+| `zero_epsilon` | `0.005` | 当 `vx` 和 `wz` 的绝对值都不超过阈值时，命令不能取得或续订租约。仲裁器仍原样转发当前所有者的这两个分量，不会将微小速度自动归零 |
 | `discovery_interval_s` | `1.0` | 自动发现模式下的重新扫描间隔 |
 
 仲裁规则：
 
-1. 空闲时，第一个发出有限、非零 Twist 的源获得所有权；
+1. 空闲时，第一个发出有效运动命令的源获得所有权。两个分量都必须是有限值，且至少一个分量的绝对值超过 `zero_epsilon`；
 2. 持有期间只转发所有者的命令，其他源的命令被丢弃且不排队；
-3. 所有者的零速命令会被转发，用于停车，但不刷新租约；
-4. 所有者超过 `owner_timeout_s` 没有发送有效非零命令时，租约释放、输出归零，下一个有效非零命令重新抢占；
+3. 需要停车时，所有者应将 `vx` 和 `wz` 都设为 `0`。这条命令会被转发，但不会刷新租约；
+4. 所有者超过 `owner_timeout_s` 没有发送有效运动命令时，仲裁器在下一次输出时释放租约并归零，之后首个有效运动命令取得控制权；
 5. 非有限值（`NaN`、`inf`）始终丢弃。
 
 仲裁器没有优先级或抢占机制，也不校验速度幅值，限速由各命令源或底盘守卫负责；它只转发 `geometry_msgs/Twist` 的 `linear.x` 与 `angular.z`，不转发 `linear.y`。通过能力约定 `robonix/service/chassis_arbiter/status`（MCP）可以读取当前 `owner`、`owner_nonzero_age_s`、`latest`、各源 `dropped` 与 `accepted` 计数、`transitions`、`last_release` 以及生效的 `config`，其中 `owner` 为 `null` 表示当前空闲并输出零速。使用说明见仓库的 [`docs/USAGE.md`](https://github.com/syswonder/skill-chassis-arbiter-rbnx/blob/main/docs/USAGE.md)。
